@@ -1,0 +1,50 @@
+[workspace]
+channels = ["conda-forge", "bioconda"]
+name = "supabiocode"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+# default: evaluation harness, reference aligners and structure tools.
+[dependencies]
+python = "3.12.*"
+numpy = ">=2.0"
+scipy = ">=1.14"
+polars = ">=1.20"
+matplotlib = ">=3.9"
+jupyterlab = ">=4.3"
+nbconvert = ">=7.16"
+ipykernel = ">=6.29"
+mafft = ">=7.526"
+muscle = ">=5.3"
+clustalo = ">=1.2.4"
+famsa = ">=2.4.1"
+kalign3 = ">=3.4"
+probcons = ">=1.12"
+msaprobs = ">=0.9.7"
+tmalign = ">=20170708"
+mmseqs2 = ">=17"
+hmmer = ">=3.4"
+
+# ml: language-model embeddings and training on GPU 0.
+[feature.ml.system-requirements]
+cuda = "12"
+
+[feature.ml.dependencies]
+python = "3.12.*"
+pytorch-gpu = ">=2.8"
+transformers = ">=4.50"
+sentencepiece = ">=0.2"
+safetensors = ">=0.5"
+numpy = ">=2.0"
+scipy = ">=1.14"
+polars = ">=1.20"
+
+# tcoffee: T-Coffee pins an old MAFFT, so it lives alone.
+[feature.tcoffee.dependencies]
+t-coffee = ">=13.46"
+
+[environments]
+ml = { features = ["ml"], no-default-feature = true }
+tcoffee = { features = ["tcoffee"], no-default-feature = true }

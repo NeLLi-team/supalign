@@ -1,0 +1,19 @@
+[package]
+name = "supalign"
+version = "0.1.0"
+edition = "2021"
+description = "Protein multiple sequence alignment by posterior consistency over learned residue similarity"
+license = "BSD-3-Clause"
+
+[dependencies]
+rayon = "1.10"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.test]
+opt-level = 2

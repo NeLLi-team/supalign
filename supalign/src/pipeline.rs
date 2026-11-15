@@ -1,0 +1,533 @@
+//! The alignment pipeline.
+//!
+//! Small inputs: posteriors of all pairs, consistency, guide tree, progressive
+//! merge. Large inputs: the same for a core subset of representative
+//! sequences, after which every other sequence is aligned to the core columns
+//! through its posteriors with the nearest core sequences.
+
+use crate::consistency::{pair_list, relax, PairTable, Relax};
+use crate::embed::{fast_exp, Embeddings};
+use crate::fasta::Record;
+use crate::pairhmm::{posterior, PairModel, Workspace};
+use crate::params::Params;
+use crate::progressive::{align_to_columns, progressive, render, Group, MergeSettings};
+use crate::sparse::SparseMat;
+use crate::subst::{blosum62_odds, encode, NSYM};
+use crate::tree::upgma;
+use rayon::prelude::*;
+use std::time::Instant;
+
+/// Align the records and return one aligned row per record, in input order.
+pub fn align(
+    records: &[Record],
+    params: &Params,
+    embeddings: Option<&Embeddings>,
+) -> Vec<Vec<u8>> {
+    let n = records.len();
+    let residues: Vec<&[u8]> = records.iter().map(|r| r.residues.as_slice()).collect();
+    if n == 1 {
+        return vec![residues[0].to_vec()];
+    }
+    let codes: Vec<Vec<u8>> = residues.iter().map(|r| encode(r)).collect();
+    let lens: Vec<usize> = codes.iter().map(Vec::len).collect();
+    assert!(lens.iter().all(|&l| l > 0), "empty sequence in input");
+    if let Some(emb) = embeddings {
+        assert_eq!(emb.vectors.len(), n, "embedding file has a different sequence count");
+        for (index, &len) in lens.iter().enumerate() {
+            assert_eq!(emb.len_of(index), len, "embedding length differs for sequence {index}");
+        }
+    }
+    let scorer = Scorer::new(&codes, params, embeddings);
+    let clock = Instant::now();
+    let group = if n <= params.core_max {
+        let ids: Vec<usize> = (0..n).collect();
+        align_core(&scorer, &ids, &clock).group
+    } else {
+        align_large(&scorer, &lens, &clock)
+    };
+    report(params, &clock, "done, columns", group.ncols);
+    render(&group, &residues)
+}
+
+/// Emission odds and pair posteriors for sequences addressed by input index.
+struct Scorer<'a> {
+    codes: &'a [Vec<u8>],
+    params: &'a Params,
+    embeddings: Option<&'a Embeddings>,
+    odds: [[f32; NSYM]; NSYM],
+    mix_substitution: bool,
+    model: PairModel,
+}
+
+impl<'a> Scorer<'a> {
+    fn new(codes: &'a [Vec<u8>], params: &'a Params, embeddings: Option<&'a Embeddings>) -> Self {
+        let sub_temp =
+            if embeddings.is_some() { 1.0 / params.sub_mix.max(1e-6) } else { params.temp };
+        Self {
+            codes,
+            params,
+            embeddings,
+            odds: blosum62_odds(sub_temp),
+            mix_substitution: embeddings.is_none() || params.sub_mix > 0.0,
+            model: PairModel {
+                d1: params.d1,
+                e1: params.e1,
+                d2: params.d2,
+                e2: params.e2,
+                t_open: params.t_open,
+                t_ext: params.t_ext,
+            },
+        }
+    }
+
+    /// Posterior matrix of the pair `(x, y)`; rows are residues of `x`.
+    fn posterior(&self, ws: &mut Workspace, x: usize, y: usize) -> SparseMat {
+        let (sx, sy) = (&self.codes[x], &self.codes[y]);
+        let (lx, ly) = (sx.len(), sy.len());
+        let emis = ws.emissions_mut(lx, ly);
+        match self.embeddings {
+            Some(emb) => {
+                emb.logits(x, y, self.params.emb_gain, self.params.emb_shift, emis);
+                emis.iter_mut().for_each(|v| *v = fast_exp(*v));
+            }
+            None => emis.iter_mut().for_each(|v| *v = 1.0),
+        }
+        if self.mix_substitution {
+            for (i, &a) in sx.iter().enumerate() {
+                let odds_row = &self.odds[a as usize];
+                let out = &mut emis[i * ly..(i + 1) * ly];
+                for (slot, &b) in out.iter_mut().zip(sy.iter()) {
+                    *slot *= odds_row[b as usize];
+                }
+            }
+        }
+        posterior(ws, lx, ly, &self.model, self.params.cutoff, self.params.row_cap).0
+    }
+
+    /// A unit vector that summarises sequence `x`, for cheap similarity search:
+    /// the mean residue embedding, or the dipeptide composition without embeddings.
+    fn summary(&self, x: usize) -> Vec<f32> {
+        let mut vector = match self.embeddings {
+            Some(emb) => {
+                let mut mean = vec![0.0f32; emb.dim];
+                for row in emb.vectors[x].chunks_exact(emb.dim) {
+                    for (m, &v) in mean.iter_mut().zip(row) {
+                        *m += v;
+                    }
+                }
+                mean
+            }
+            None => {
+                let mut counts = vec![0.0f32; NSYM * NSYM];
+                for pair in self.codes[x].windows(2) {
+                    counts[pair[0] as usize * NSYM + pair[1] as usize] += 1.0;
+                }
+                counts
+            }
+        };
+        let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
+        vector.iter_mut().for_each(|v| *v /= norm);
+        vector
+    }
+}
+
+/// A finished core alignment and the tables it was built from. All indices are
+/// positions in the `ids` list the core was built from.
+struct Core {
+    group: Group,
+    table: PairTable,
+    weights: Vec<f32>,
+}
+
+/// Full pipeline on the sequences `ids` (input indices).
+fn align_core(scorer: &Scorer, ids: &[usize], clock: &Instant) -> Core {
+    let params = scorer.params;
+    let n = ids.len();
+    let lens: Vec<usize> = ids.iter().map(|&x| scorer.codes[x].len()).collect();
+    if n == 1 {
+        return Core {
+            group: Group::leaf(0, lens[0]),
+            table: PairTable::from_upper(1, Vec::new()),
+            weights: vec![1.0],
+        };
+    }
+    let upper: Vec<SparseMat> = pair_list(n)
+        .par_iter()
+        .map_init(Workspace::default, |ws, &(a, b)| scorer.posterior(ws, ids[a], ids[b]))
+        .collect();
+    let mut table = PairTable::from_upper(n, upper);
+    report(params, clock, "pair posteriors, entries", table.nnz());
+    let dist = distances(&table, &lens, params.dist_kind);
+    let tree = upgma(n, &dist);
+    let weights =
+        if params.weight_floor < 0.0 { vec![1.0; n] } else { tree.weights(params.weight_floor) };
+    let settings = Relax {
+        direct: params.direct,
+        factor_cutoff: params.factor_cutoff,
+        cutoff: params.cutoff,
+        abstain: params.abstain,
+        row_cap: params.row_cap,
+    };
+    for _ in 0..params.rounds {
+        table = relax(&table, &weights, settings, &lens);
+        report(params, clock, "consistency round, entries", table.nnz());
+    }
+    let merge = MergeSettings { min_support: params.min_support };
+    let group = progressive(&tree, &table, &weights, &lens, merge);
+    report(params, clock, "progressive, columns", group.ncols);
+    Core { group, table, weights }
+}
+
+/// Core-and-add pipeline for more than `core_max` sequences.
+fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
+    let params = scorer.params;
+    let n = lens.len();
+    let summaries: Vec<Vec<f32>> = (0..n).into_par_iter().map(|x| scorer.summary(x)).collect();
+    let core_ids = select_core(&summaries, lens, params.core_max, params.core_pick);
+    report(params, clock, "core selected, sequences", core_ids.len());
+    let core = align_core(scorer, &core_ids, clock);
+
+    let mut is_core = vec![false; n];
+    core_ids.iter().for_each(|&x| is_core[x] = true);
+    let rest: Vec<usize> = (0..n).filter(|&x| !is_core[x]).collect();
+    // Column of every residue of every core member, by core position.
+    let mut core_cols: Vec<&[u32]> = vec![&[]; core_ids.len()];
+    for (member, cols) in core.group.members.iter().zip(&core.group.cols) {
+        core_cols[*member] = cols;
+    }
+    let merge = MergeSettings { min_support: params.min_support };
+    let placements: Vec<Vec<Option<u32>>> = rest
+        .par_iter()
+        .map_init(Workspace::default, |ws, &s| {
+            let hubs = nearest(&summaries[s], &summaries, &core_ids, params.add_hubs);
+            let direct: Vec<SparseMat> =
+                hubs.iter().map(|&h| scorer.posterior(ws, s, core_ids[h])).collect();
+            let relaxed = relax_to_hubs(&direct, &hubs, &core, params, lens[s]);
+            let mut support = vec![0.0f32; lens[s] * core.group.ncols];
+            for (mat, &h) in relaxed.iter().zip(&hubs) {
+                // Trust a hub in proportion to how much of the sequence it aligns.
+                let reach = mat.mass() / lens[s].min(lens[core_ids[h]]) as f32;
+                let weight = core.weights[h] * reach;
+                for i in 0..lens[s] {
+                    let (js, ps) = mat.row(i);
+                    let row = &mut support[i * core.group.ncols..(i + 1) * core.group.ncols];
+                    for (&j, &p) in js.iter().zip(ps) {
+                        row[core_cols[h][j as usize] as usize] += weight * p;
+                    }
+                }
+            }
+            align_to_columns(&support, lens[s], core.group.ncols, merge)
+        })
+        .collect();
+    report(params, clock, "sequences added", rest.len());
+    assemble(&core, &core_ids, &rest, &placements, n)
+}
+
+/// Pick up to `count` core sequences among those not much shorter than the
+/// median. `pick` 0: evenly spaced in input order. `pick` 1: the sequence
+/// closest to the mean summary first, then repeatedly the one least similar
+/// to those picked (maximal coverage, but drawn to outliers).
+fn select_core(summaries: &[Vec<f32>], lens: &[usize], count: usize, pick: usize) -> Vec<usize> {
+    let n = summaries.len();
+    let mut sorted = lens.to_vec();
+    sorted.sort_unstable();
+    let min_len = sorted[n / 2] * 3 / 4;
+    let mut eligible: Vec<usize> = (0..n).filter(|&x| lens[x] >= min_len).collect();
+    if eligible.len() < count {
+        eligible = (0..n).collect();
+    }
+    let count = count.min(eligible.len());
+    if pick == 0 {
+        return (0..count).map(|k| eligible[k * eligible.len() / count]).collect();
+    }
+    let dim = summaries[0].len();
+    let mut mean = vec![0.0f32; dim];
+    for &x in &eligible {
+        for (m, &v) in mean.iter_mut().zip(&summaries[x]) {
+            *m += v;
+        }
+    }
+    let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f32>();
+    let first_slot = (0..eligible.len())
+        .max_by(|&a, &b| {
+            dot(&summaries[eligible[a]], &mean).total_cmp(&dot(&summaries[eligible[b]], &mean))
+        })
+        .unwrap();
+    let mut chosen = vec![eligible[first_slot]];
+    let mut closest: Vec<f32> =
+        eligible.iter().map(|&x| dot(&summaries[x], &summaries[chosen[0]])).collect();
+    closest[first_slot] = f32::INFINITY;
+    while chosen.len() < count {
+        let (slot, _) = closest.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1)).unwrap();
+        let pick = eligible[slot];
+        chosen.push(pick);
+        for (c, &x) in closest.iter_mut().zip(&eligible) {
+            *c = c.max(dot(&summaries[x], &summaries[pick]));
+        }
+        closest[slot] = f32::INFINITY;
+    }
+    chosen.sort_unstable();
+    chosen
+}
+
+/// The `count` core positions whose summaries are most similar to `query`.
+fn nearest(query: &[f32], summaries: &[Vec<f32>], core_ids: &[usize], count: usize) -> Vec<usize> {
+    let mut scored: Vec<(f32, usize)> = core_ids
+        .iter()
+        .enumerate()
+        .map(|(h, &x)| (query.iter().zip(&summaries[x]).map(|(p, q)| p * q).sum::<f32>(), h))
+        .collect();
+    scored.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+    scored.truncate(count);
+    scored.into_iter().map(|(_, h)| h).collect()
+}
+
+/// Consistency for a sequence outside the core: its posterior with hub `h` is
+/// averaged with the products through its other hubs and the core table.
+fn relax_to_hubs(
+    direct: &[SparseMat],
+    hubs: &[usize],
+    core: &Core,
+    params: &Params,
+    len_s: usize,
+) -> Vec<SparseMat> {
+    let mut acc: Vec<f32> = Vec::new();
+    let mut touched: Vec<u32> = Vec::new();
+    let mut out = Vec::with_capacity(hubs.len());
+    for (target, &h) in hubs.iter().enumerate() {
+        let len_h = direct[target].ncols;
+        acc.clear();
+        acc.resize(len_h, 0.0);
+        let mut total = params.direct * core.weights[h];
+        for (other, &h2) in hubs.iter().enumerate() {
+            if other != target {
+                total += core.weights[h2];
+            }
+        }
+        let norm = 1.0 / total;
+        let mut mat = SparseMat::with_rows(len_s, len_h);
+        for i in 0..len_s {
+            touched.clear();
+            let (js, ps) = direct[target].row(i);
+            for (&j, &p) in js.iter().zip(ps) {
+                acc[j as usize] = params.direct * core.weights[h] * p;
+                touched.push(j);
+            }
+            for (other, &h2) in hubs.iter().enumerate() {
+                if other == target {
+                    continue;
+                }
+                let bridge = core.table.get(h2, h);
+                let (ks, p1s) = direct[other].row(i);
+                for (&k, &p1) in ks.iter().zip(p1s) {
+                    let scaled = core.weights[h2] * p1;
+                    let (js, p2s) = bridge.row(k as usize);
+                    for (&j, &p2) in js.iter().zip(p2s) {
+                        let slot = &mut acc[j as usize];
+                        if *slot == 0.0 {
+                            touched.push(j);
+                        }
+                        *slot += scaled * p2;
+                    }
+                }
+            }
+            touched.sort_unstable();
+            touched.dedup();
+            for &j in touched.iter() {
+                let value = acc[j as usize] * norm;
+                acc[j as usize] = 0.0;
+                if value >= params.cutoff {
+                    mat.push(j, value.min(1.0));
+                }
+            }
+            mat.cap_open_row(params.row_cap);
+            mat.finish_row();
+        }
+        out.push(mat);
+    }
+    out
+}
+
+/// Combine the core alignment with the placements of the added sequences.
+/// Residues without a core column go to insert columns between core columns:
+/// leading runs sit right before their first matched column, other runs right
+/// after the column they follow.
+fn assemble(
+    core: &Core,
+    core_ids: &[usize],
+    rest: &[usize],
+    placements: &[Vec<Option<u32>>],
+    n: usize,
+) -> Group {
+    let ncore = core.group.ncols;
+    // slot g holds inserts between core columns g-1 and g.
+    let slot_runs: Vec<Vec<(usize, usize, usize)>> =
+        placements.iter().map(|placement| insert_runs(placement, ncore)).collect();
+    let mut width = vec![0usize; ncore + 1];
+    for runs in &slot_runs {
+        let mut per_slot: std::collections::HashMap<usize, usize> = Default::default();
+        for &(slot, _, len) in runs {
+            *per_slot.entry(slot).or_insert(0) += len;
+        }
+        for (slot, len) in per_slot {
+            width[slot] = width[slot].max(len);
+        }
+    }
+    // Final position of core column c, and of the first insert column of slot g.
+    let mut slot_start = vec![0u32; ncore + 1];
+    let mut core_pos = vec![0u32; ncore];
+    let mut next = 0u32;
+    for g in 0..=ncore {
+        slot_start[g] = next;
+        next += width[g] as u32;
+        if g < ncore {
+            core_pos[g] = next;
+            next += 1;
+        }
+    }
+    let total_cols = next as usize;
+
+    let mut members = Vec::with_capacity(n);
+    let mut cols = Vec::with_capacity(n);
+    for (member, member_cols) in core.group.members.iter().zip(&core.group.cols) {
+        members.push(core_ids[*member]);
+        cols.push(member_cols.iter().map(|&c| core_pos[c as usize]).collect());
+    }
+    for ((&s, placement), runs) in rest.iter().zip(placements).zip(&slot_runs) {
+        let mut out = vec![0u32; placement.len()];
+        for (i, column) in placement.iter().enumerate() {
+            if let Some(c) = column {
+                out[i] = core_pos[*c as usize];
+            }
+        }
+        let mut offset_in_slot: std::collections::HashMap<usize, usize> = Default::default();
+        for &(slot, start, len) in runs {
+            let leading = placement[..start].iter().all(Option::is_none);
+            let used = offset_in_slot.entry(slot).or_insert(0);
+            let base = if leading {
+                // Right-justify so the run touches its first matched column.
+                slot_start[slot] as usize + width[slot] - len
+            } else {
+                slot_start[slot] as usize + *used
+            };
+            for k in 0..len {
+                out[start + k] = (base + k) as u32;
+            }
+            *used += len;
+        }
+        members.push(s);
+        cols.push(out);
+    }
+    Group { members, cols, ncols: total_cols }
+}
+
+/// Runs of residues without a core column: `(slot, first residue, length)`.
+fn insert_runs(placement: &[Option<u32>], ncore: usize) -> Vec<(usize, usize, usize)> {
+    let mut runs = Vec::new();
+    let mut i = 0;
+    let mut last_matched: Option<u32> = None;
+    while i < placement.len() {
+        if let Some(c) = placement[i] {
+            last_matched = Some(c);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < placement.len() && placement[i].is_none() {
+            i += 1;
+        }
+        let slot = match (last_matched, placement.get(i).copied().flatten()) {
+            (None, Some(next)) => next as usize,
+            (None, None) => ncore,
+            (Some(prev), _) => prev as usize + 1,
+        };
+        runs.push((slot, start, i - start));
+    }
+    runs
+}
+
+/// Print a stage timing to stderr when `verbose` is set.
+fn report(params: &Params, clock: &Instant, stage: &str, count: usize) {
+    if params.verbose {
+        eprintln!("[{:8.3} s] {stage}: {count}", clock.elapsed().as_secs_f64());
+    }
+}
+
+/// Guide-tree distances from the pair posteriors.
+fn distances(table: &PairTable, lens: &[usize], kind: usize) -> Vec<f32> {
+    let n = table.n;
+    let mut dist = vec![0.0f32; n * n];
+    for x in 0..n {
+        for y in x + 1..n {
+            let mat = table.get(x, y);
+            let similarity = if kind == 1 {
+                let mass = mat.mass();
+                if mass > 0.0 {
+                    mat.val.iter().map(|p| p * p).sum::<f32>() / mass
+                } else {
+                    0.0
+                }
+            } else {
+                mat.mass() / lens[x].min(lens[y]) as f32
+            };
+            let d = (1.0 - similarity).clamp(0.0, 1.0);
+            dist[x * n + y] = d;
+            dist[y * n + x] = d;
+        }
+    }
+    dist
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn insert_runs_assign_slots_by_neighbouring_matches() {
+        // Residues: 2 leading unmatched, match col 3, 1 unmatched, match col 5, 2 trailing.
+        let placement = [None, None, Some(3), None, Some(5), None, None];
+        let runs = insert_runs(&placement, 8);
+        assert_eq!(runs, vec![(3, 0, 2), (4, 3, 1), (6, 5, 2)]);
+        assert_eq!(insert_runs(&[None, None], 8), vec![(8, 0, 2)]);
+    }
+
+    fn record(name: &str, residues: &str) -> Record {
+        Record { header: name.to_string(), residues: residues.as_bytes().to_vec() }
+    }
+
+    fn ungapped(row: &[u8]) -> Vec<u8> {
+        row.iter().copied().filter(|&c| c != b'-').collect()
+    }
+
+    #[test]
+    fn small_and_large_modes_keep_every_residue_and_align_identical_sequences() {
+        let base = "MKVLAAGIVGLSLLTGCSSNAKIDQLSSDVQTLNAKVDQLSNDVNAMRSDVQAAKDDAARANQRLDNM";
+        let mut records: Vec<Record> = (0..12)
+            .map(|k| {
+                let mut seq = base.to_string();
+                // A different point substitution and a short N-terminal tail per sequence.
+                seq.replace_range(10 + k..11 + k, "W");
+                record(&format!("s{k}"), &format!("{}{}", &"GSHM"[..k % 4], seq))
+            })
+            .collect();
+        records.push(record("fragment", &base[20..50]));
+        for core_max in [1000, 5] {
+            let params = Params { core_max, add_hubs: 4, ..Params::default() };
+            let rows = align(&records, &params, None);
+            let width = rows[0].len();
+            for (record, row) in records.iter().zip(&rows) {
+                assert_eq!(row.len(), width, "ragged alignment, core_max {core_max}");
+                assert_eq!(ungapped(row), record.residues, "residues changed");
+            }
+            // The shared residue base[30] must be in one column in all full sequences.
+            let column_of = |row: &[u8], index: usize| {
+                row.iter().enumerate().filter(|(_, &c)| c != b'-').nth(index).unwrap().0
+            };
+            let reference = column_of(&rows[0], 30);
+            for (k, row) in rows.iter().take(12).enumerate() {
+                assert_eq!(column_of(row, 30 + k % 4), reference, "seq {k}, core_max {core_max}");
+            }
+            assert_eq!(column_of(&rows[12], 10), reference, "fragment, core_max {core_max}");
+        }
+    }
+}
