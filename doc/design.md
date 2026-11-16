@@ -101,8 +101,8 @@ ProbCons:
   share over a domain that only two of them share. That is the setting for
   inputs aligned as a whole. With `absent_vote = 0` a sequence that lacks
   the region does not vote. That is the setting for the core of a large
-  family: its sequences are chosen to be far apart, many lack regions, and
-  with full votes the posteriors shrink until the alignment falls apart.
+  family: its sequences are chosen to cover the family, many lack regions,
+  and with full votes the posteriors shrink until the alignment falls apart.
 - **Bounded cost.** At most 64 third sequences are used per pair (those with
   the largest weight times similarity to both), and factors below 0.03 are
   skipped.
@@ -127,7 +127,9 @@ sequences per added sequence. If `whole_max` is set below `core_max`, an
 input between the two becomes a core without added sequences.
 
 The core is chosen among sequences at least three quarters as long as the
-median, and the choice never depends on the order of the input. With a
+median (among all sequences when fewer than the core size are that long).
+The choice never uses the position of a sequence in the input; ties and the
+order of floating-point sums can still change a pick. With a
 model it is a farthest-first traversal on the mean residue vector of each
 sequence, which spreads the core over the family. Without a model the
 summary of a sequence is its dipeptide composition, where the most distant
@@ -145,9 +147,11 @@ insert columns.
 Version 0.1.0 chose the core without a model as evenly spaced sequences in
 input order. In QuanTest2 the three reference sequences come first, so the
 first reference sequence was always in the core, and the scores of the two
-no-model modes on QuanTest2 were too high by about 0.03 to 0.04 SP
-(`tasks/METHODS.md`, "Input-order artifact"). Version 0.1.1 removed this
-choice.
+no-model modes on QuanTest2 were too high: by 0.016 SP and 0.018 TC for the
+default and by 0.005 SP and 0.004 TC for `--fast` on all 151 families, and
+by 0.041 SP for the default on the dev split, on which the choice had been
+selected (`tasks/METHODS.md`, "Input-order artifact"). Version 0.1.1 removed
+this choice.
 
 ## What was tried and dropped
 

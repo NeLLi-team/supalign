@@ -28,7 +28,7 @@ Components that no reference tool explains:
 
 | Slot | Concept | Prior-art tier | Basis | Evidence |
 |---|---|---|---|---|
-| residue_scoring | `residue_scoring/learned_scores/neural_residue_similarity/unlisted` | published_in_field | vcMSA and ARIES use residue embeddings from a protein language model to decide which residues correspond (McWhite 2023; Hoang 2026), and DLPAlign trains a convolutional and recurrent network and aligns progressively with the posterior probability matrices it calculates (Kuang 2020, abstract). | src/main.rs:110-115; src/encoder.rs:565-576; src/encoder.rs:495-519; src/embed.rs:144-160 |
+| residue_scoring | `residue_scoring/learned_scores/neural_residue_similarity/unlisted` | published_in_field | vcMSA and ARIES use residue embeddings from a protein language model to decide which residues correspond (McWhite 2023; Hoang 2026), and DLPAlign trains a convolutional and recurrent network and aligns progressively with the posterior probability matrices it calculates (Kuang 2020, abstract). | src/pipeline.rs:194-215; src/embed.rs:144-160; src/encoder.rs:517-524 |
 
 ## Not measured
 
@@ -36,8 +36,8 @@ Design choices with no ontology term. They are in neither the numerator nor the 
 
 | Slot | Description | Reason |
 |---|---|---|
-| pairwise_distance | Before consistency, guide-tree distance is one minus the posterior-mass-weighted mean of retained pairwise match probabilities, clamped to the unit interval, with zero similarity when posterior mass vanishes. | No family/method fits literally: pairwise_alignment_score requires a score or expected accuracy of a full pairwise alignment, whereas this statistic sums squared sparse posteriors over all retained residue pairs and divides by posterior mass without selecting a full alignment. It is also neither an existing-MSA identity distance nor a seed-distance embedding. |
-| assembly_strategy | For large inputs, normalized embedding summaries drive farthest-first core selection and nearest-hub selection; each remaining sequence is independently aligned to supported columns of the fixed core, and its unmatched runs occupy shared insertion slots without scored matches between added sequences. | No method fits this fixed-alignment backbone placement: center_star requires pairwise alignment to one centre sequence or synthesized template, profile_hmm_alignment requires an HMM, and subset_alignment_merge and regressive_alignment require subset or hierarchical cluster alignment. The reference is an existing multi-sequence core with several selected hubs. Core/hub selection changes the alignment evidence examined and is included here, rather than misclassified as guide-tree embedding or excluded as mere input cleaning. |
+| pairwise_distance | Guide distances are one minus the ratio of the sum of squared stored match posteriors to their total mass, with a zero-mass fallback and clamping, computed before consistency. | No family/method fits literally: pairwise_alignment_score requires the score or expected accuracy of a full pairwise alignment, whereas this statistic aggregates sparsified posterior cells without choosing a full alignment. The nearest variant, posterior_expected_accuracy, would conflate a posterior-moment ratio with an alignment's expected accuracy; alignment_derived_distance also requires an existing multiple alignment. |
+| assembly_strategy | Large inputs use a length-eligible farthest-first core selected by normalized embedding summaries, then independently place each remaining sequence against fixed core columns using posterior votes from nearby core members weighted by tree weight and posterior reach; added sequences share insertion slots without aligning their inserted residues to one another. | No family/method fits: the reference is an aligned multi-sequence core supported by several hubs, not one center sequence or a profile HMM. There are no independently aligned subsets to merge and no recursive representative hierarchy as required for regressive_alignment. Core selection and nearest-hub search change the candidate comparisons, so they are methodological parts of this assembly strategy; their embedding dot products do not supply the guide-tree distance matrix or a seed-distance embedding. |
 
 Slots in which the mapping found no component: pairwise_distance, iterative_refinement, auxiliary_evidence.
 
@@ -45,8 +45,8 @@ This card does not measure the effect of any component on benchmark results.
 
 ## Provenance
 
-- Extractor: gpt-6, prompt version extraction_v2, 138 anchors checked against the source.
-- Mapper: gpt-6, prompt version mapping_v2.
+- Extractor: gpt-6, prompt version extraction_v2, 149 anchors checked against the source.
+- Mapper: gpt-6-astra, prompt version mapping_v2.
 - Ontology: ontology_v1.yaml, version 1, sha256 0f6b59f18406.
 - Reference library: msa_sota_v1 (muscle, famsa, mafft, clustalo, kalign).
 - Prior-art file: prior_art_v1.yaml, version 1, status draft.

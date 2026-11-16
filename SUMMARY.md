@@ -1,7 +1,9 @@
 # Project status (2026-11-16 UTC)
 
-`supalign` 0.1.0 is built, reviewed five times by the other model family,
-evaluated, and published as the private repository `NeLLi-team/supalign`.
+`supalign` 0.1.1 is built, reviewed by the other model family, evaluated,
+and published as the private repository `NeLLi-team/supalign`. Version
+0.1.1 removes an input-order artifact of 0.1.0 in the two no-model modes
+(`tasks/METHODS.md`, "Input-order artifact in 0.1.0 and its removal").
 Details: `README.md` (figures and results), `doc/index.md` (wiki landing
 page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
 
@@ -9,14 +11,14 @@ page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
 
 | Item | Where | State |
 | --- | --- | --- |
-| Aligner 0.1.0 (Rust, 36 unit tests and one command-line test) | `supalign/` | done |
+| Aligner 0.1.1 (Rust, 37 unit tests and one command-line test) | `supalign/` | done |
 | Teacher and student models | `data/models/` (not in the repository), `ml/`, `train/` | done |
 | Cohort evaluation, 940 families | `results/2026-11-15_cohort-evaluation/` | done |
 | External check, 2,499 sets (939 independent of training and cohort) | `results/2026-11-15_external-sets/` | done |
 | Survey with a source audit of the 20 arena MSA repositories, and design | `doc/survey.md`, `tasks/arena-audit/`, `doc/design.md` | done |
 | Workflow figures, design cards, code overlap (arena style) | `README.md`, `docs/` | done |
 | Wiki (local build, not published) | `pixi run -e docs wiki`, output in `work/site/` | done |
-| Private GitHub repository, tag `v0.1.0` | `NeLLi-team/supalign` | done |
+| Private GitHub repository, tags `v0.1.0` and `v0.1.1` | `NeLLi-team/supalign` | done |
 
 ## QC gates passed
 
@@ -26,13 +28,19 @@ page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
 - Rust encoder reproduces the PyTorch embeddings (cosine 0.99995 and
   0.999998).
 - Random inputs give valid alignments (720 cases in 6 modes for the first
-  build; 120 cases in the two no-model modes for 0.1.0).
-- Timed model-mode runs use the binary of commit `8eb9a0f`; the two no-model
-  modes were timed with the 0.1.0 binary of commit `b069b19`. The 0.1.0
-  binary gives byte-identical alignments in the model modes and in `--fast`
-  (`tasks/METHODS.md`, "Third round of timed runs").
+  build; 120 cases in the two no-model modes for 0.1.0 and for 0.1.1).
+- The two no-model modes and the teacher mode with GPU embeddings were timed
+  with the 0.1.1 binary of commit `82f46ac`; the run records in the two
+  notebooks name the binary of every row (`tasks/METHODS.md`, "Fourth round
+  of timed runs").
+- The core is no longer chosen by input position. With one fixed shuffled
+  order, mean scores differ by at most 0.001 from the original order (both
+  no-model modes on QuanTest2 and on the dev families of BAliBASE and
+  HOMSTRAD; teacher mode on 49 QuanTest2 dev families); a unit test checks
+  the choice of the core.
 - For every other tool and every cohort dataset with a complete result, one
-  supalign mode is faster and has a higher mean SP and TC (all families).
+  supalign mode is faster and has a higher mean SP and TC, on all families
+  and on the held-out test split.
 - The figures and design cards were made by the arena generators from the
   published source; the anchors of both extractions were checked against it.
 

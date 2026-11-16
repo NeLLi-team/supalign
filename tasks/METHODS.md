@@ -592,11 +592,151 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
      pages), and a copy of the scored `design_card.md`.
 - The figures show "No scored runs" for supalign: it was not run in the
   arena, so it has no rank, Combined, Quality or Speed score.
+- Version 0.1.1: the whole analysis was repeated on the tracked files of
+  `supalign/` at commit `82f46ac`, for both run modes, and replaced the
+  figures and cards of 0.1.0. The first workflow session for the default run
+  ended with an anchor error after its two repair rounds ("snippet too
+  short"); a second session passed all checks. Cards of 0.1.1: default run,
+  7 methods, none outside the library, 146 anchors; run with a model, 8
+  methods, one outside the library, 149 anchors.
+- The generator writes the fixed subtitle "default run as benchmarked" into
+  the workflow figure. In both figures it was replaced by the run mode
+  (`sed` on the SVG text), because supalign was not benchmarked in the arena
+  and one figure shows the run with a model.
 - Code overlap: `tasks/code-overlap-methods.md` (token measure of
   `scripts/code_overlap.py`, k=40, D=8; pilot semantic measure of
   `analysis/codesim` in a worktree of nelli-bio-bench, Qwen3-Embedding-0.6B,
   cosine threshold 0.82), results `docs/code_overlap.json`. Both were rerun on
-  the tree of commit `b069b19`.
+  the tree of commit `b069b19` and again on that of `82f46ac` (version 0.1.1).
+
+## Input-order artifact in 0.1.0 and its removal (2026-11-16 UTC)
+
+- Finding. Without a model, 0.1.0 chose the core of a large input as evenly
+  spaced sequences in input order (`select_core`, pick 0). That list always
+  starts with the first sequence that is long enough. QuanTest2 lists its
+  three reference sequences first (`seq0001` to `seq0003` in the input and in
+  the reference file), so the first reference sequence was a core member. In
+  PREFAB 4 the first input is a reference sequence in all 1,681 sets, and
+  1,570 sets hold more than 24 sequences, the size above which `--fast` uses
+  a core. In SABRE and OXBench every sequence is a reference sequence.
+- Check: the same inputs with the records in a fixed pseudo-random order
+  (sorted by the SHA-1 of the header; `bench/shuffled_run.sh`, run through
+  `bench/evalmsa.py run`). QuanTest2, SP / TC:
+
+  | Build and mode | Families | Original order | Shuffled order |
+  | --- | --- | --- | --- |
+  | 0.1.0 default | dev, 49 | 0.8037 / 0.7029 | 0.7628 / 0.6559 |
+  | 0.1.0 `--fast` | dev, 49 | 0.7835 / 0.6841 | 0.7569 / 0.6535 |
+  | 0.1.0 default | all, 151 | 0.792 / 0.695 | 0.7758 / 0.6768 |
+  | 0.1.0 `--fast` | all, 151 | 0.7659 / 0.6674 | 0.7611 / 0.6634 |
+  | 0.1.0 default | test, 102 | 0.7866 / 0.6906 | 0.7821 / 0.6869 |
+  | 0.1.0 `--fast` | test, 102 | 0.757 / 0.659 | 0.7631 / 0.6682 |
+  | 0.1.1 default | dev, 49 | 0.8015 / 0.6990 | 0.8022 / 0.7003 |
+  | 0.1.1 `--fast` | dev, 49 | 0.7915 / 0.6895 | 0.7918 / 0.6898 |
+  | 0.1.1 default | all, 151 | timed run | 0.8045 / 0.7080 |
+  | 0.1.1 `--fast` | all, 151 | timed run | 0.7962 / 0.7005 |
+  | 0.1.1 default | test, 102 | timed run | 0.8056 / 0.7117 |
+  | 0.1.1 `--fast` | test, 102 | timed run | 0.7983 / 0.7056 |
+
+  The effect is largest on the dev split, on which the evenly spaced choice
+  and the core size had been selected.
+- Not affected. Model modes choose the core farthest-first on embeddings:
+  teacher through the GPU server on the 49 QuanTest2 dev families, 0.8860 /
+  0.8060 in original and 0.8861 / 0.8061 in shuffled order. Inputs aligned
+  as a whole: default mode on the dev split of BAliBASE 0.8902 / 0.6441 and
+  0.8901 / 0.6441, of HOMSTRAD 0.8556 / 0.7814 and 0.8556 / 0.7813.
+- Fix, version 0.1.1 (commit `82f46ac`). The core never depends on input
+  order: representatives by greedy facility location on dipeptide
+  composition without a model, farthest-first with embeddings. Added
+  sequences vote for core columns directly. A unit test permutes the input
+  and compares the chosen core (`core_does_not_depend_on_input_order`).
+- Dev sweeps behind the fix (QuanTest2 dev, 49 families; `bench/try.sh`,
+  labels `r4-*`; SP / TC, summed wall time of the 5-at-a-time run):
+
+  | Core choice | Added sequences | Core, hubs | SP / TC | time (s) |
+  | --- | --- | --- | --- | --- |
+  | evenly spaced in input order (0.1.0) | consistency step | 24, 14 | 0.8037 / 0.7029 | 58 |
+  | evenly spaced in input order | direct votes | 24, 14 | 0.8151 / 0.7135 | 34 |
+  | evenly spaced in input order | direct votes | 24, 24 | 0.8256 / 0.7268 | 55 |
+  | representatives | consistency step | 24, 14 | 0.7940 / 0.6960 | 64 |
+  | representatives | consistency step | 24, 24 | 0.7922 / 0.6933 | 126 |
+  | **representatives** | **direct votes** | **24, 14** | 0.8015 / 0.6990 | 39 |
+  | representatives | direct votes | 24, 24 | 0.8048 / 0.7024 | 62 |
+  | representatives | direct votes | 16, 16 | 0.7984 / 0.6941 | 42 |
+  | representatives | direct votes | 32, 32 | 0.8034 / 0.6974 | 82 |
+  | representatives | direct votes | 48, 24 | 0.7974 / 0.6895 | 74 |
+  | representatives | direct votes | 48, 48 | 0.8005 / 0.6943 | 122 |
+  | spread by centrality | direct votes | 24, 24 | 0.8038 / 0.7040 | 56 |
+  | most central | direct votes | 24, 24 | 0.7611 / 0.6533 | 57 |
+  | farthest-first | direct votes | 24, 24 | 0.7751 / 0.6665 | 55 |
+
+  The rows with the input-order choice are inflated by the artifact and
+  were not used for the decision. `--fast` (one pair model, core 24):
+  representatives and direct votes with 6 and 8 hubs give 0.7854 / 0.6855
+  (21 s) and 0.7915 / 0.6895 (25 s); chosen: 8.
+- Teacher embeddings (stored, QuanTest2 dev; core 64, 24 hubs):
+  consistency step 0.8771 / 0.7931 (170 s), direct votes 0.8860 / 0.8060
+  (133 s), direct votes with all 64 hubs 0.8823 / 0.8005 (310 s),
+  representatives as the core 0.8758 / 0.7925. BAliBASE dev: identical with
+  both variants (0.9157 / 0.6741; no dev family above 64 sequences).
+- Whole-input limit without a model (BAliBASE dev, representatives, direct
+  votes, 24 hubs): 150 (kept) 0.8902 / 0.6441 in 71 s; 100: 0.8909 / 0.6409
+  in 42 s; 64: 0.8909 / 0.6407 in 32 s. The limit stays at 150.
+- Other things measured in this round and not adopted: half precision on
+  the GPU is already in use; scaled-dot-product attention gives the same
+  speed; `torch.compile` raises the throughput of the teacher from 90,000 to
+  131,000 residues per second on one family (not adopted: variable batch
+  shapes would recompile). The row test of the pair model costs less than
+  the add stage on large families, so it was left unchanged.
+
+## Fourth round of timed runs (2026-11-16 UTC, version 0.1.1)
+
+- Rows of the default no-model mode, `--fast` and the teacher mode with GPU
+  embeddings, cohort and external benchmarks: commit `82f46ac`, binary
+  SHA-256 `f9162b275033347d...`, cores 8-15, started 09:08 UTC on a machine
+  without other jobs of this project except two Codex sessions for the design
+  analysis (`work/logs/rerun-v011-*.log`; run records in the notebooks). They
+  replace the rows of the third round. Inputs are in their original order;
+  the shuffled-order check is under "Input-order artifact".
+- Cohort, all families (SP / TC, summed wall time): default 0.884 / 0.617 in
+  75 s, 0.859 / 0.797 in 3 s, 0.805 / 0.708 in 61 s; `--fast` 0.871 / 0.582
+  in 15 s, 0.851 / 0.789 in 3 s, 0.796 / 0.700 in 39 s; teacher with GPU
+  embeddings 0.915 / 0.679 in 97 s, 0.912 / 0.858 in 17 s, 0.866 / 0.783 in
+  588 s (before: 108 s, 18 s, and 0.861 / 0.776 in 687 s).
+- For every other tool and every dataset with a complete result, one
+  supalign mode has a lower summed time and a higher mean SP and TC, on all
+  families and on the test split (no exception; `evalsummary.dominance`).
+- Paired timings (`bench/rematch.py`, cores 8-15):
+  - QuanTest2 (151 families), FAMSA against the no-model default:
+    94.8 s against 61.2 s.
+  - BAliBASE (218 families), PlaitMSA (local build, see the third round)
+    against the no-model default: 89.4 s against 76.5 s.
+- Student and teacher on CPU: not part of this pass. Their cohort rows come
+  from the binary of commit `8eb9a0f` (first round), which for inputs above
+  64 sequences still used the consistency step when adding sequences. Reruns
+  with 0.1.1 were started at 09:50 UTC, side by side on cores 8-15 (student)
+  and 16-23 (teacher on CPU).
+- Checks of the 0.1.1 build: 37 unit tests and one command-line test;
+  `cargo clippy --release --all-targets` without warnings; random-input
+  check, 120 cases in the default and the `--fast` mode, no invalid output;
+  byte-identical alignments to the 0.1.0 build in the default mode on the
+  789 BAliBASE and HOMSTRAD families, which are aligned as a whole. With
+  stored teacher embeddings the two builds agree on all 766 of these families
+  with at most 64 sequences and differ on 20 of the 23 larger ones, which
+  model modes align as a core plus added sequences.
+- Not adopted: full or half votes of core sequences that lack a region
+  (`core_absent_vote` 1.0 and 0.5) with the representative core: QuanTest2
+  dev SP 0.7873 and 0.7967 against 0.8015.
+- Seventh review (Astra, read-only; prompt
+  `tasks/reviews/review-prompt-7.txt`, report `codex-review-7.result.txt`):
+  no blocker; five major and two minor findings, all applied. The texts now
+  say that 0.1.1 does not use input positions but is not strictly invariant
+  (ties, order of floating-point sums); they give the residual differences
+  and the exact coverage of the shuffled-order checks; they give the size of
+  the artifact on all families, on the test split and on the dev split, with
+  TC, and name the unmeasured exposure of `--fast` on PREFAB 4; the rows from
+  the earlier build are labelled beside every table; `bench/shuffled_run.sh`
+  refuses `--emb`; one evidence link and two stale wordings were corrected.
 
 ## Engine trials
 
@@ -611,4 +751,6 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
 - Consistency variant that repeats the direct estimate when a third sequence
   lacks the region: BAliBASE TC 0.554 versus 0.597.
 - Farthest-first core selection for large families: QuanTest2 SP 0.757 versus
-  0.766 for evenly spaced selection.
+  0.766 for evenly spaced selection. (This comparison was biased: the evenly
+  spaced choice profited from the input order; see "Input-order artifact in
+  0.1.0 and its removal".)

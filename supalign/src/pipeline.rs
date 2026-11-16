@@ -376,8 +376,8 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
 const REPRESENTATIVE_POOL: usize = 2048;
 
 /// Pick up to `count` core sequences among those not much shorter than the
-/// median. The choice depends on the sequences, never on their input order
-/// (apart from exact ties).
+/// median. The choice never uses the position of a sequence in the input;
+/// ties and the order of floating-point sums can still change a pick.
 ///
 /// `farthest_first`: the sequence closest to the mean summary first, then
 /// repeatedly the one least similar to those picked. This spreads the core

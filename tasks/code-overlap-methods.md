@@ -1,21 +1,23 @@
-# Code overlap of supalign 0.1.0 with the five established MSA packages: methods
+# Code overlap of supalign 0.1.1 with the five established MSA packages: methods
 
 Results: `docs/code_overlap.json`. Run date 2026-11-15, rerun on 2026-11-16 on the published
-source. `$TREE` = the tracked files of `supalign/` at commit `b069b19` (`git archive`;
-16 `.rs` files measured: 15 in `src/` and one example; the `tests` directory is skipped).
+source of version 0.1.1. `$TREE` = the tracked files of `supalign/` at commit `82f46ac`
+(`git archive`; 16 `.rs` files measured: 15 in `src/` and one example; the `tests` directory
+is skipped).
 Packages: Clustal Omega 1.2.4, FAMSA 2.4.1, Kalign 3.6.0, MAFFT 7.526, MUSCLE 5.3.
 
 ## Result in one block
-- Token measure (k=40, D=8): 0 of 55,194 tokens, 0.0 % for each package and for any.
+- Token measure (k=40, D=8): 0 of 55,566 tokens, 0.0 % for each package and for any.
   None of the five packages holds a Rust file (0 files each), so no family matches.
-- Semantic measure (threshold 0.82): 223 functions extracted, 200 kept (>= 40 tokens,
-  49,935 tokens). Any: 1 function, 77 tokens, 0.2 % (0.154 %). Kalign 0.2 %; Clustal Omega,
+- Semantic measure (threshold 0.82): 226 functions extracted, 203 kept (>= 40 tokens,
+  50,304 tokens). Any: 1 function, 77 tokens, 0.2 % (0.153 %). Kalign 0.2 %; Clustal Omega,
   FAMSA, MAFFT, MUSCLE 0.0 %. The one pair: `horizontal_sum` (`src/kernels.rs`) with
   Kalign `hsum256_ps_avx` (`euclidean_dist.c`), cosine 0.8474.
-- Sweep for any: 0.75 gives 2.8 % (1,417 tokens), 0.80 1.2 % (590), 0.82 0.2 % (77),
+- Sweep for any: 0.75 gives 2.9 % (1,466 tokens), 0.80 1.2 % (590), 0.82 0.2 % (77),
   0.85 and 0.90 0.0 %.
-- The first run, on the tree of commit `939ce08` without the example file, gave the same
-  matched pair (54,437 tokens; 220 extracted, 197 kept, 49,191 tokens; 0.157 %).
+- Earlier runs gave the same matched pair: commit `939ce08` without the example file
+  (54,437 tokens; 220 extracted, 197 kept, 49,191 tokens; 0.157 %) and commit `b069b19`,
+  version 0.1.0 (55,194 tokens; 223 extracted, 200 kept, 49,935 tokens; 0.154 %).
 
 ## Commands (scratch directory `codesim-run/` in the session scratchpad)
 1. Token driver (exact counts added to the earlier `overlap_proof.py`):
@@ -71,11 +73,11 @@ Token run 2.4 s; semantic GPU run 13.2 s (embedding 12.0 s, fp16, cuda:0); CPU f
 - Device mix: the pilot caches record no device; supalign was embedded in fp16 on the GPU.
   The CPU float32 run gives the same matched function and shares at all five thresholds;
   the largest absolute difference in a function's best cosine is 0.00042.
-- Functions over 2,048 model tokens are truncated (supalign: 2 of 200), as in the method.
-- "Extracted" counts all outermost functions with any weight (223); the 23 below 40
+- Functions over 2,048 model tokens are truncated (supalign: 2 of 203), as in the method.
+- "Extracted" counts all outermost functions with any weight (226); the 23 below 40
   tokens weigh 659 tokens and are excluded from every share.
-- Token measure uses tokens of whole files (55,194); semantic shares use only the tokens of
-  kept functions (49,935); the two denominators differ, as the pilot README states.
+- Token measure uses tokens of whole files (55,566); semantic shares use only the tokens of
+  kept functions (50,304); the two denominators differ, as the pilot README states.
 - A semantic match is similar code, not copied code: the match is a short vector helper by name.
 - Rust packages of other categories in the manifest: metaMDBG (4 files, 0 tokens matched),
   myloasm (42 files, 0), strobealign (52 files, 94 tokens, 0.2 %).

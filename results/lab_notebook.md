@@ -143,3 +143,25 @@ Commands and versions are in `tasks/METHODS.md`.
   the core carries most of the gain. The gap to the classical consistency
   tools is closed on SABRE and OXBench and remains on PREFAB 4.
 - Next check: none planned; proposals are in `doc/index.md`.
+
+## 2026-11-16 UTC, fourth round: input-order artifact, version 0.1.1
+
+- Goal: more speed for large families; it turned into a correction.
+- Did: profiled the stage that adds sequences to the core; tested direct
+  column votes against the consistency step; found that order-independent
+  cores scored lower than the evenly spaced one, and that QuanTest2 lists its
+  reference sequences first; shuffled-input runs of 0.1.0 and of the new
+  design (`bench/shuffled_run.sh`); commit `82f46ac` (0.1.1); timed reruns.
+- QC: 37 unit tests and one command-line test, among them a test that the
+  core does not depend on input order; 789 whole-input alignments identical
+  to 0.1.0; 120 random inputs in two modes.
+- Result: with shuffled input, 0.1.0 scores SP 0.776 on QuanTest2 without a
+  model (published: 0.792). 0.1.1 scores 0.805 in both orders (61 s; FAMSA
+  0.787 in 102 s), `--fast` 0.796 in 39 s, the teacher with GPU embeddings
+  0.866 in 588 s (0.861 in 687 s before). On the test split no tool remains
+  that is not beaten in mean accuracy and summed time by a supalign mode.
+- Interpretation: the evenly spaced core was selected on the dev split
+  because it scored best there; it scored best because the first reference
+  sequence was always a core member. The consistency step for added
+  sequences blurred the votes; direct votes are better in every mode.
+- Next check: rerun of the student and the teacher on CPU with 0.1.1.

@@ -10,9 +10,9 @@ inputs the teacher encoder can run on a GPU server instead.
 | Fact | Value |
 | --- | --- |
 | Category | msa |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Built by | Claude Fable 5.2 in Claude Code, with Claude Sonnet 5.5 reader agents and reviews by GPT-6 Astra (Codex CLI) |
-| Source | Rust; 6,918 lines in `supalign/src` |
+| Source | Rust; 6,965 lines in `supalign/src` |
 
 supalign has no rank in the biocode-arena msa Software Ranking, because it
 was not submitted there. Its evaluation on the 940-family cohort of the ARIES
@@ -20,11 +20,11 @@ comparison and on three external benchmarks is under [Results](#results).
 
 ## How it works
 
-![supalign, msa, run with a learned encoder, 12 stages: Encode protein residues; Set gap transition weights; Choose a sequence core; Infer pair posteriors; Build an average-linkage tree; Weight sequences by branches; Apply posterior consistency; Score guide-tree merges; Decode expected accuracy; Propagate through core hubs; Place sequences on the core; Assemble and export rows](docs/model/flow.svg)
+![supalign, msa, run with a learned encoder, 12 stages: Encode protein residues; Set pair-HMM gap weights; Select a representative core; Score residue pairs; Infer pair match probabilities; Build the guide tree; Weight sequences by the tree; Propagate pair support; Match profile columns; Merge child alignments; Place remaining sequences; Assemble the final alignment](docs/model/flow.svg)
 
 *Figure 1. How supalign works with a learned encoder (`SUPALIGN_MODEL` names
 the teacher or the student). Steps of that run, summarised by a large
-language model (LLM) from the source of version 0.1.0 with the figure generator of the biocode-arena tool
+language model (LLM) from the source of version 0.1.1 with the figure generator of the biocode-arena tool
 pages; each step is anchored to code lines. Tags name the ontology slot. The
 orange diamond marks the step whose method no tool of the reference library
 uses (Figure 2).*
@@ -70,15 +70,15 @@ reference library: residue scores from a learned encoder, which the prior-art
 file of the arena records as published in the field (vcMSA, ARIES, DLPAlign).
 Without a model, each of its seven mapped methods occurs in at least one
 reference tool.
-Two or three design choices have no ontology term and are not counted, among
-them the guide-tree distance from the concentration of the pair posteriors
-and the alignment of large inputs as a core plus added sequences. The cards
+In each card two design choices have no ontology term and are not counted:
+the guide-tree distance from the concentration of the pair posteriors and
+the alignment of large inputs as a core plus added sequences. The cards
 describe design resemblance on a draft ontology that no domain expert has
 reviewed. They do not measure quality or novelty.
 
 ### The default run without a model
 
-![supalign, msa, default run without a model, 12 stages: Choose alignment scope; Model gaps and flanks; Select a core subset; Estimate pair posteriors; Build a guide tree; Weight the sequences; Propagate pair support; Choose child profiles; Align profile columns; Score core neighbours; Place remaining sequences; Restore alignment rows](docs/flow.svg)
+![supalign, msa, default run without a model, 12 stages: Prepare protein sequences; Choose a representative core; Infer pair-match posteriors; Measure pairwise distances; Build an average-linkage tree; Weight sequences by branches; Propagate match support; Choose profiles to merge; Align profile columns; Place remaining sequences; Allocate insertion columns; Restore rows and write FASTA](docs/flow.svg)
 
 *Figure 3. How supalign works without a model, the default command. Made in
 the same way as Figure 1.*
@@ -98,8 +98,8 @@ the two code-overlap measures of the biocode-arena project
 
 | Measure | supalign | Established msa packages, each against the other four | Chance level (95th percentile) |
 | --- | --- | --- | --- |
-| Exact token overlap: tokens in a run of 40 tokens that a package also holds | 0.0% (0 of 55,194 tokens) | not measured here | 0.74% |
-| Semantic function overlap: tokens in functions with a similar function in a package (cosine at least 0.82) | 0.2% (1 of 200 functions, 77 of 49,935 tokens) | 3.4% to 17.4%, median 8.6% | 1.25% |
+| Exact token overlap: tokens in a run of 40 tokens that a package also holds | 0.0% (0 of 55,566 tokens) | not measured here | 0.74% |
+| Semantic function overlap: tokens in functions with a similar function in a package (cosine at least 0.82) | 0.2% (1 of 203 functions, 77 of 50,304 tokens) | 3.4% to 17.4%, median 8.6% | 1.25% |
 
 - The token measure compares files of the same language family only, and
   none of the five packages holds Rust code. Its 0.0% therefore follows from
@@ -112,7 +112,7 @@ the two code-overlap measures of the biocode-arena project
   `horizontal_sum` in `src/kernels.rs`, the sum over an AVX register, with
   `hsum256_ps_avx` of Kalign (cosine 0.847). The next pair is below the
   threshold (`upgma` with Kalign's `upgma`, 0.818). The share is 1.2% at a
-  threshold of 0.80 and 2.8% at 0.75.
+  threshold of 0.80 and 2.9% at 0.75.
 - For comparison, the pilot report of the arena gives 20.3% for PlaitMSA and
   a median of 20.3% (0.0% to 58.6%) for 27 AI-written msa tools.
 - A semantic match means similar code, not copied code. The semantic measure
@@ -131,11 +131,11 @@ the run records are in the
 <!-- results-all:start -->
 | Tool | BAliBASE SP | TC | time (s) | HOMSTRAD SP | TC | time (s) | QuanTest2 SP | TC | time (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| supalign teacher (GPU embeddings) | 0.915 | 0.679 | 108 | 0.912 | 0.858 | 18 | 0.861 | 0.776 | 687 |
+| supalign teacher (GPU embeddings) | 0.915 | 0.679 | 97 | 0.912 | 0.858 | 17 | 0.866 | 0.783 | 588 |
 | supalign teacher (CPU) | 0.915 | 0.679 | 6357 | 0.912 | 0.858 | 1227 | n/a | n/a | n/a |
 | supalign student (CPU) | 0.897 | 0.625 | 533 | 0.873 | 0.814 | 88 | 0.812 | 0.714 | 3847 |
-| supalign, no model | 0.884 | 0.617 | 76 | 0.859 | 0.797 | 3 | 0.792 | 0.695 | 93 |
-| supalign --fast, no model | 0.866 | 0.561 | 15 | 0.850 | 0.788 | 3 | 0.766 | 0.667 | 34 |
+| supalign, no model | 0.884 | 0.617 | 75 | 0.859 | 0.797 | 3 | 0.805 | 0.708 | 61 |
+| supalign --fast, no model | 0.871 | 0.582 | 15 | 0.851 | 0.789 | 3 | 0.796 | 0.700 | 39 |
 | MSAProbs 0.9.7 | 0.878 | 0.611 | 862 | 0.849 | 0.785 | 17 | n/a | n/a | n/a |
 | MAFFT 7.526 --auto | 0.866 | 0.585 | 483 | 0.830 | 0.766 | 95 | 0.757 | 0.661 | 128 |
 | Clustal Omega 1.2.4 | 0.840 | 0.559 | 217 | 0.841 | 0.778 | 12 | 0.764 | 0.666 | 2380 |
@@ -154,11 +154,11 @@ Held-out test split (70% of the families; no setting was chosen on them):
 <!-- results-test:start -->
 | Tool | BAliBASE SP | TC | time (s) | HOMSTRAD SP | TC | time (s) | QuanTest2 SP | TC | time (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| supalign teacher (GPU embeddings) | 0.915 | 0.682 | 64 | 0.917 | 0.868 | 13 | 0.853 | 0.768 | 479 |
+| supalign teacher (GPU embeddings) | 0.915 | 0.682 | 57 | 0.917 | 0.868 | 12 | 0.857 | 0.772 | 409 |
 | supalign teacher (CPU) | 0.915 | 0.682 | 3829 | 0.917 | 0.868 | 831 | n/a | n/a | n/a |
 | supalign student (CPU) | 0.896 | 0.621 | 317 | 0.877 | 0.822 | 59 | 0.811 | 0.715 | 2666 |
-| supalign, no model | 0.881 | 0.601 | 40 | 0.861 | 0.803 | 2 | 0.787 | 0.691 | 65 |
-| supalign --fast, no model | 0.862 | 0.551 | 9 | 0.852 | 0.794 | 2 | 0.757 | 0.659 | 24 |
+| supalign, no model | 0.881 | 0.601 | 40 | 0.861 | 0.803 | 2 | 0.806 | 0.713 | 43 |
+| supalign --fast, no model | 0.867 | 0.568 | 9 | 0.852 | 0.794 | 2 | 0.798 | 0.705 | 28 |
 | MSAProbs 0.9.7 | 0.876 | 0.610 | 469 | 0.850 | 0.791 | 10 | n/a | n/a | n/a |
 | MAFFT 7.526 --auto | 0.868 | 0.589 | 334 | 0.833 | 0.773 | 66 | 0.758 | 0.669 | 86 |
 | Clustal Omega 1.2.4 | 0.837 | 0.557 | 131 | 0.842 | 0.784 | 7 | 0.765 | 0.669 | 1633 |
@@ -173,10 +173,11 @@ Held-out test split (70% of the families; no setting was chosen on them):
 <!-- results-test:end -->
 
 - **Teacher mode** (ESM-2 650M with a trained head): higher mean SP and TC
-  than every other aligner with a complete result on each dataset. On the whole cohort it takes 108 s, 18 s
-  and 687 s; ARIES, the nearest tool on HOMSTRAD and QuanTest2, takes 2,359 s,
+  than every other aligner with a complete result on each dataset. On the
+  whole cohort it takes 97 s, 17 s and 588 s; ARIES, the nearest tool on
+  HOMSTRAD and QuanTest2, takes 2,359 s,
   3,280 s and 8,840 s. On the test split it exceeds ARIES in all six paired
-  comparisons (Wilcoxon signed-rank test, largest p-value 9.3e-10).
+  comparisons (Wilcoxon signed-rank test, largest p-value 1.3e-10).
 - **Student mode** (ESM-2 35M, CPU only): higher mean SP than every tool
   without a language model on all three datasets. On the test split its SP is
   significantly lower than that of ARIES on HOMSTRAD; the differences on
@@ -187,30 +188,52 @@ Held-out test split (70% of the families; no setting was chosen on them):
 - **No-model modes**: the default combines two pair models (BLOSUM62 and
   Gonnet) and has the highest mean SP of the tools without a language model
   on each dataset (on HOMSTRAD 0.859, as Column Accord; the paired difference
-  is not significant, p = 0.72). On
-  BAliBASE (SP 0.884, TC 0.617, 76 s) it is above MSAProbs (0.878, 0.611;
-  862 s), Column Accord (0.878, 0.598; 634 s) and PlaitMSA (0.876, 0.601;
-  114 s). The SP difference is significant against PlaitMSA (p = 0.037) and
-  not against MSAProbs (p = 0.053) or Column Accord (p = 0.15), and
-  PosteriorWeaveGPU has a higher TC (0.625 against 0.617, not significant).
-  On QuanTest2 (0.792, 93 s) it is faster than FAMSA (0.787, 102 s; 94 s
-  against 105 s when timed back to back). PlaitMSA has a lower mean SP there
-  (0.785) but the higher score in 109 of 151 families, and takes 3,839 s.
-  `--fast` uses BLOSUM62 alone and is the fastest tool on each dataset.
+  is not significant, p = 0.72). On BAliBASE (SP 0.884, TC 0.617, 75 s) it is
+  above MSAProbs (0.878, 0.611; 862 s), Column Accord (0.878, 0.598; 634 s)
+  and PlaitMSA (0.876, 0.601; 114 s). The SP difference is significant
+  against PlaitMSA (p = 0.037) and not against MSAProbs (p = 0.053) or Column
+  Accord (p = 0.15), and PosteriorWeaveGPU has a higher TC (0.625 against
+  0.617, not significant). On QuanTest2 (0.805, 0.708; 61 s) it is above
+  FAMSA (0.787, 0.685; 102 s; p = 0.006 for SP) at 60% of its time. PlaitMSA
+  has a lower mean SP there (0.785) but the higher score in 92 of 151
+  families, and takes 3,839 s. `--fast` uses BLOSUM62 alone and is the
+  fastest tool on each dataset; on QuanTest2 it is also above FAMSA (0.796
+  in 39 s).
 - **Every other tool is beaten on each whole dataset**: for every other tool
   and every dataset with a complete result, one supalign mode has a lower
-  summed time and a higher mean SP and TC over all families, and only
-  supalign modes are on the accuracy-time frontier. This compares means and
-  summed times, not single families. On the test split alone one near-tie
-  remains:
-  against FAMSA on QuanTest2 the default no-model mode is faster (65 s
-  against 70 s) with a higher mean TC (0.691 against 0.687) and the same mean
-  SP to three decimals (0.787; neither difference is significant).
+  summed time and a higher mean SP and TC, and only supalign modes are on the
+  accuracy-time frontier. This compares means and summed times, not single
+  families. It holds for all families and for the held-out test split.
+
+**Correction in 0.1.1.** In 0.1.0 the two no-model modes chose the core of a
+large family as evenly spaced sequences in input order. QuanTest2 lists its
+reference sequences first, so these modes scored higher there than with the
+same inputs in a shuffled order: the default SP 0.792 and TC 0.695 against
+0.776 and 0.677, `--fast` 0.766 and 0.667 against 0.761 and 0.663 (all 151
+families). The earlier statement that the no-model mode matched FAMSA on
+QuanTest2 rested on that. The `--fast` score on PREFAB 4, which also lists
+reference sequences first, was exposed to the same choice; that effect was
+not measured. Version 0.1.1 no longer uses input positions to choose the
+core. With one fixed shuffled order its QuanTest2 scores differ from those
+in the original order by at most 0.001 (default: SP 0.8048 and TC 0.7084
+against 0.8045 and 0.7080; `--fast`: 0.7958 and 0.7001 against 0.7962 and
+0.7005). The teacher and student modes and inputs aligned as a whole did
+not use that choice. Shuffled-order checks: both no-model modes on the 151
+QuanTest2 families and on the dev families of BAliBASE (78) and HOMSTRAD
+(167), and the teacher mode on the 49 QuanTest2 dev families; the student
+mode and the external benchmarks were not run with shuffled input
+(`tasks/METHODS.md`, "Input-order artifact").
 
 Numbers in this section that the tables do not show come from the paired
 tests of the notebooks; the back-to-back timings, the comparison of the two
 MAFFT runs and the model loading time are recorded in `tasks/METHODS.md`
 ("Timed evaluation" and "Third round of timed runs").
+
+The rows "supalign student (CPU)" and "supalign teacher (CPU)" come from an
+earlier build (commit `8eb9a0f`), which for inputs above 64 sequences still
+added sequences through the consistency step that 0.1.1 removed; the other
+supalign rows are from version 0.1.1. Statements that compare the teacher on
+CPU with the teacher on a GPU therefore compare two builds.
 
 Rows from "ARIES" down come from the nelli-bio-bench campaign on the same
 host; the other rows were timed here. MAFFT was run in both: scores agree and
@@ -226,6 +249,8 @@ No setting was chosen on SABRE (423 sets, from SABmark 1.65), OXBench (395)
 or PREFAB 4 (1,681). Q is the fraction of reference residue pairs that an
 alignment reproduces, TC the fraction of reference columns. "Shipped scores"
 are per-set scores of older aligners that come with the benchmark collection.
+The student row comes from the earlier build (commit `8eb9a0f`); it differs
+from 0.1.1 only on the four OXBench sets with more than 64 sequences.
 Details: [executed notebook](results/2026-11-15_external-sets/external.ipynb).
 
 <!-- external-all:start -->
@@ -234,7 +259,7 @@ Details: [executed notebook](results/2026-11-15_external-sets/external.ipynb).
 | supalign teacher (GPU embeddings) | 0.818 | 0.689 | 0.958 | 0.911 | 0.812 | 0.812 |
 | supalign student (CPU) | 0.737 | 0.556 | 0.929 | 0.860 | 0.773 | 0.773 |
 | supalign, no model | 0.604 | 0.402 | 0.904 | 0.823 | 0.708 | 0.708 |
-| supalign --fast, no model | 0.577 | 0.380 | 0.896 | 0.807 | 0.669 | 0.669 |
+| supalign --fast, no model | 0.577 | 0.380 | 0.896 | 0.810 | 0.676 | 0.676 |
 | MSAProbs 0.9.7 | 0.603 | 0.400 | 0.901 | 0.817 | n/a | n/a |
 | ProbCons 1.12 | 0.597 | 0.392 | 0.897 | 0.809 | n/a | n/a |
 | MAFFT 7.526 --auto | 0.575 | 0.373 | 0.886 | 0.793 | 0.695 | 0.695 |
@@ -261,7 +286,7 @@ superfamilies that training could use; 89, 197 and 653 sets):
 | supalign teacher (GPU embeddings) | 0.803 | 0.661 | 0.964 | 0.922 | 0.802 | 0.802 |
 | supalign student (CPU) | 0.736 | 0.563 | 0.935 | 0.874 | 0.765 | 0.765 |
 | supalign, no model | 0.656 | 0.478 | 0.916 | 0.849 | 0.694 | 0.694 |
-| supalign --fast, no model | 0.645 | 0.469 | 0.911 | 0.842 | 0.653 | 0.653 |
+| supalign --fast, no model | 0.645 | 0.469 | 0.911 | 0.842 | 0.664 | 0.664 |
 | MSAProbs 0.9.7 | 0.657 | 0.474 | 0.914 | 0.846 | n/a | n/a |
 | ProbCons 1.12 | 0.662 | 0.486 | 0.912 | 0.840 | n/a | n/a |
 | MAFFT 7.526 --auto | 0.613 | 0.419 | 0.900 | 0.822 | 0.678 | 0.678 |
@@ -297,7 +322,7 @@ Requirements: Rust 1.82 or later and an x86-64 CPU with AVX2 and FMA.
 
 ```bash
 bash supalign/build.sh                  # cargo build --release --locked
-(cd supalign && cargo test --release)   # 36 unit tests and one command-line test
+(cd supalign && cargo test --release)   # 37 unit tests and one command-line test
 ```
 
 The binary is `supalign/target/release/supalign`. `supalign/run.sh` follows
@@ -358,7 +383,7 @@ supalign in.fasta out.afa --threads 8 --embed-server /tmp/supalign.sock
 
 `supalign embed in.fasta in.semb --model <model>` writes the residue vectors
 of a model to a file, and `--emb in.semb` aligns with such a file.
-`supalign --version` prints the version (0.1.0).
+`supalign --version` prints the version (0.1.1).
 
 The output is aligned FASTA with the input headers, in input order. Every
 setting can be changed with `--set name=value` (`supalign/src/params.rs`
@@ -398,21 +423,22 @@ TIMING_DIR=/dev/shm/supalign-timing results/2026-11-15_external-sets/runall
 ## Provenance
 
 - Figures 1 to 4 and the design cards were made on 2026-11-16 from the
-  tracked files of `supalign/` at commit `b069b19`, with the generators of
-  nelli-bio-bench (`analysis/algsim` and `analysis/toolrepo`, commit
-  `805d294`). GPT-6 Astra ran the extraction, the mapping and the workflow
-  summary through the Codex CLI (prompts `extraction_v2`, `mapping_v2`,
-  `flow_v1`). The ontology is the draft `ontology_v1` (sha256
+  tracked files of `supalign/` at commit `82f46ac` (version 0.1.1), with the
+  generators of nelli-bio-bench (`analysis/algsim` and `analysis/toolrepo`,
+  commit `805d294`). GPT-6 Astra ran the extraction, the mapping and the
+  workflow summary through the Codex CLI (prompts `extraction_v2`,
+  `mapping_v2`, `flow_v1`). The ontology is the draft `ontology_v1` (sha256
   `0f6b59f18406`) and the reference library is `msa_sota_v1`. The subtitle of
   the two workflow figures was changed by hand from the generator's fixed
   text to the run mode. Commands: `tasks/METHODS.md`, "Arena-style pages".
-- The timed results of the two no-model modes come from the 0.1.0 binary of
-  commit `b069b19`, those of the model modes from the binary of commit
-  `8eb9a0f`. The 0.1.0 binary gives byte-identical alignments in the model
-  modes (`tasks/METHODS.md`, "Third round of timed runs"). The run records
-  are in the two notebooks.
-- Five read-only code reviews and two reviews of the text by the other model
-  family (Astra) are recorded in `tasks/METHODS.md`.
+- The timed results of the two no-model modes and of the teacher mode with
+  GPU embeddings come from the 0.1.1 binary of commit `82f46ac`. The rows of
+  the student and of the teacher on CPU come from the binary of commit
+  `8eb9a0f`; for inputs above 64 sequences that binary still added sequences
+  through the consistency step that 0.1.1 removed. The run records in the
+  two notebooks name the binary of every row.
+- Read-only reviews by the other model family (Astra) are recorded in
+  `tasks/METHODS.md`.
 
 ## License
 

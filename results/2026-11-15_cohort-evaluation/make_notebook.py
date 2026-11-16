@@ -64,7 +64,9 @@ PAIRED = """teacher = "supalign teacher (GPU embeddings)"
 print("all families")
 display(ev.paired(rows, teacher, "ARIES (GPU)"))
 print("test split")
-display(ev.paired(rows, teacher, "ARIES (GPU)", "test"))"""
+display(ev.paired(rows, teacher, "ARIES (GPU)", "test"))
+print("teacher minus PlaitMSA, all families")
+display(ev.paired(rows, teacher, "PlaitMSA"))"""
 
 OTHERS = """plain = "supalign, no model"
 student = "supalign student (CPU)"
@@ -88,10 +90,10 @@ WHOLE = """## Whole cohort
 Mean SP and TC per dataset, and summed wall time in seconds. Empty cells: no
 complete result for that dataset."""
 
-PAIRED_NOTE = """## Paired comparison with ARIES
+PAIRED_NOTE = """## Paired comparison with ARIES and PlaitMSA
 
-Per family: supalign with teacher scores minus ARIES; two-sided Wilcoxon
-signed-rank test."""
+Per family: supalign with teacher scores minus the other tool; two-sided
+Wilcoxon signed-rank test."""
 
 OTHERS_NOTE = """## No-model and student modes against other tools
 

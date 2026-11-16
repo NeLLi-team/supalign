@@ -1,117 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="1623" viewBox="0 0 480 1623" font-family="Inter, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, &#x27;Liberation Sans&#x27;, sans-serif" role="img" aria-labelledby="figure-title figure-description">
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="1620" viewBox="0 0 480 1620" font-family="Inter, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Roboto, &#x27;Helvetica Neue&#x27;, Arial, &#x27;Liberation Sans&#x27;, sans-serif" role="img" aria-labelledby="figure-title figure-description">
 <title id="figure-title">How supalign works</title>
 <desc id="figure-description">supalign, msa: 12 stages of the default run, with code evidence.</desc>
-<rect x="0.5" y="0.5" width="479" height="1622" fill="#ffffff" stroke="#d5dde1" rx="8"/>
+<rect x="0.5" y="0.5" width="479" height="1619" fill="#ffffff" stroke="#d5dde1" rx="8"/>
 <text x="16" y="29.4" font-size="15" fill="#202c3a" font-weight="600">supalign</text>
 <text x="16" y="49.32" font-size="12" fill="#56657a">msa · run with a learned encoder</text>
 <defs><marker id="arrow" markerWidth="7" markerHeight="6" refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3 L0,6 Z" fill="#56657a"/></marker></defs>
-<rect x="8" y="810" width="332" height="125" fill="#edf2f3" rx="6" data-loop="0"/>
-<rect x="8" y="955" width="332" height="238" fill="#edf2f3" rx="6" data-loop="1"/>
-<path d="M174,225 V249" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,338 V362" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,451 V475" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,564 V588" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,677 V701" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,790 V838" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,927 V955 H189.517 V983" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,1072 V1096" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,1185 V1217" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,1306 V1330" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,1419 V1443" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<path d="M174,1511 V1535" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="8" y="920" width="332" height="125" fill="#edf2f3" rx="6" data-loop="0"/>
+<rect x="8" y="1065" width="332" height="238" fill="#edf2f3" rx="6" data-loop="1"/>
+<path d="M174,222 V246" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,335 V359" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,448 V472" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,561 V585" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,674 V698" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,787 V811" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,900 V948" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,1037 V1065 H189.517 V1093" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,1182 V1206" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,1295 V1327" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,1416 V1440" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M174,1508 V1532" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)"/>
 <path d="M125,112 V136" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)" data-first-input="proteins"/>
 <path d="M355,112 H324 V136" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)" data-first-input="model"/>
-<path d="M332,406.5 H348 V1261.5 H332" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)" data-bypass="0"/>
-<text x="356" y="837.96" font-size="11" fill="#56657a">Noncore proteins</text>
-<rect x="34" y="816" width="122.29" height="16" fill="#edf2f3"/>
-<path d="M27,821 A6,6 0 1,0 28,826 M27,821 l-4,-1 m4,1 l-1,4" fill="none" stroke="#56657a" stroke-width="1.2"/>
-<text x="36" y="827.96" font-size="11" fill="#56657a">2 consistency rounds</text>
-<rect x="34" y="961" width="149.517" height="16" fill="#edf2f3"/>
-<path d="M27,966 A6,6 0 1,0 28,971 M27,966 l-4,-1 m4,1 l-1,4" fill="none" stroke="#56657a" stroke-width="1.2"/>
-<text x="36" y="972.96" font-size="11" fill="#56657a">For each guide-tree merge</text>
+<path d="M332,403.5 H348 V1371.5 H332" fill="none" stroke="#56657a" stroke-width="1.5" marker-end="url(#arrow)" data-bypass="0"/>
+<text x="356" y="891.46" font-size="11" fill="#56657a">Non-core</text>
+<rect x="34" y="926" width="122.29" height="16" fill="#edf2f3"/>
+<path d="M27,931 A6,6 0 1,0 28,936 M27,931 l-4,-1 m4,1 l-1,4" fill="none" stroke="#56657a" stroke-width="1.2"/>
+<text x="36" y="937.96" font-size="11" fill="#56657a">2 consistency rounds</text>
+<rect x="34" y="1071" width="149.517" height="16" fill="#edf2f3"/>
+<path d="M27,1076 A6,6 0 1,0 28,1081 M27,1076 l-4,-1 m4,1 l-1,4" fill="none" stroke="#56657a" stroke-width="1.2"/>
+<text x="36" y="1082.96" font-size="11" fill="#56657a">For each guide-tree merge</text>
 <g data-stage="encode">
-<rect x="16" y="136" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
-<rect x="28" y="148" width="8" height="8" transform="rotate(45 32 152)" fill="#D55E00"/>
-<text x="40" y="155.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring</text>
-<text x="28" y="178.04" font-size="14" fill="#202c3a" font-weight="600">Encode protein residues</text>
-<text x="28" y="198.32" font-size="12" fill="#56657a">Transformer unit vectors; blend tiles up to</text>
-<text x="28" y="213.32" font-size="12" fill="#56657a">1,022 aa with 700 aa stride.</text>
+<rect x="16" y="136" width="316" height="86" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
+<text x="28" y="157.04" font-size="14" fill="#202c3a" font-weight="600">Encode protein residues</text>
+<text x="28" y="177.32" font-size="12" fill="#56657a">Self-attention produces unit vectors; blend</text>
+<text x="28" y="192.32" font-size="12" fill="#56657a">1022 aa windows with stride 700.</text>
+<text x="28" y="206.96" font-size="11" fill="#56657a">Drops: input gaps and whitespace</text>
 </g>
-<g data-stage="gap_model">
-<rect x="16" y="249" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="268.96" font-size="11" fill="#56657a" font-weight="600">Gap model · If ≥2 nonempty</text>
-<text x="28" y="291.04" font-size="14" fill="#202c3a" font-weight="600">Set gap transition weights</text>
-<text x="28" y="311.32" font-size="12" fill="#56657a">Two gap classes: open 0.060135/0.0075779,</text>
-<text x="28" y="326.32" font-size="12" fill="#56657a">extend 0.63823/0.995; separate flanks.</text>
+<g data-stage="gaps">
+<rect x="16" y="246" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="265.96" font-size="11" fill="#56657a" font-weight="600">Gap model · If ≥2 nonempty</text>
+<text x="28" y="288.04" font-size="14" fill="#202c3a" font-weight="600">Set pair-HMM gap weights</text>
+<text x="28" y="308.32" font-size="12" fill="#56657a">Gap open/extend: 0.060135/0.63823 and</text>
+<text x="28" y="323.32" font-size="12" fill="#56657a">0.0075779/0.995; flanks 0.2/0.995.</text>
 </g>
-<g data-stage="select_core">
-<rect x="16" y="362" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="381.96" font-size="11" fill="#56657a" font-weight="600">If &gt;64 nonempty</text>
-<text x="28" y="404.04" font-size="14" fill="#202c3a" font-weight="600">Choose a sequence core</text>
-<text x="28" y="424.32" font-size="12" fill="#56657a">Prefer lengths ≥⌊0.75 × upper median⌋; pick</text>
-<text x="28" y="439.32" font-size="12" fill="#56657a">64 by farthest-first cosine search.</text>
+<g data-stage="core">
+<rect x="16" y="359" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="378.96" font-size="11" fill="#56657a" font-weight="600">If &gt;64 nonempty</text>
+<text x="28" y="401.04" font-size="14" fill="#202c3a" font-weight="600">Select a representative core</text>
+<text x="28" y="421.32" font-size="12" fill="#56657a">Pick 64 by farthest-first mean embeddings;</text>
+<text x="28" y="436.32" font-size="12" fill="#56657a">prefer length ≥floor(0.75 × upper median).</text>
+</g>
+<g data-stage="scores">
+<rect x="16" y="472" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<rect x="28" y="484" width="8" height="8" transform="rotate(45 32 488)" fill="#D55E00"/>
+<text x="40" y="491.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring · If ≥2 nonempty</text>
+<text x="28" y="514.04" font-size="14" fill="#202c3a" font-weight="600">Score residue pairs</text>
+<text x="28" y="534.32" font-size="12" fill="#56657a">Multiply learned dot-product odds by</text>
+<text x="28" y="549.32" font-size="12" fill="#56657a">BLOSUM62 odds raised to 0.51004.</text>
 </g>
 <g data-stage="posteriors">
-<rect x="16" y="475" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="494.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring · If ≥2 nonempty</text>
-<text x="28" y="517.04" font-size="14" fill="#202c3a" font-weight="600">Infer pair posteriors</text>
-<text x="28" y="537.32" font-size="12" fill="#56657a">Forward–backward on neural/BLOSUM62 odds;</text>
-<text x="28" y="552.32" font-size="12" fill="#56657a">retain P ≥0.01, at most 10 per row.</text>
+<rect x="16" y="585" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="604.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring · If ≥2 nonempty</text>
+<text x="28" y="627.04" font-size="14" fill="#202c3a" font-weight="600">Infer pair match probabilities</text>
+<text x="28" y="647.32" font-size="12" fill="#56657a">Infer all pair posteriors by forward–backward;</text>
+<text x="28" y="662.32" font-size="12" fill="#56657a">keep ≥0.01 and at most 10 per row.</text>
 </g>
 <g data-stage="tree">
-<rect x="16" y="588" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="607.96" font-size="11" fill="#56657a" font-weight="600">Guide tree · If ≥2 nonempty</text>
-<text x="28" y="630.04" font-size="14" fill="#202c3a" font-weight="600">Build an average-linkage tree</text>
-<text x="28" y="650.32" font-size="12" fill="#56657a">UPGMA on d = 1 − ΣP²/ΣP; use d = 1 when ΣP</text>
-<text x="28" y="665.32" font-size="12" fill="#56657a">= 0.</text>
+<rect x="16" y="698" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="717.96" font-size="11" fill="#56657a" font-weight="600">Guide tree · If ≥2 nonempty</text>
+<text x="28" y="740.04" font-size="14" fill="#202c3a" font-weight="600">Build the guide tree</text>
+<text x="28" y="760.32" font-size="12" fill="#56657a">Use distance 1 − ΣP²/ΣP from sparse</text>
+<text x="28" y="775.32" font-size="12" fill="#56657a">posteriors; cluster by UPGMA average linkage.</text>
 </g>
 <g data-stage="weights">
-<rect x="16" y="701" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="720.96" font-size="11" fill="#56657a" font-weight="600">Sequence weighting · If ≥2 nonempty</text>
-<text x="28" y="743.04" font-size="14" fill="#202c3a" font-weight="600">Weight sequences by branches</text>
-<text x="28" y="763.32" font-size="12" fill="#56657a">Share branch lengths among leaves; scale to</text>
-<text x="28" y="778.32" font-size="12" fill="#56657a">mean 1, floor at 0.02, rescale.</text>
+<rect x="16" y="811" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="830.96" font-size="11" fill="#56657a" font-weight="600">Sequence weighting · If ≥2 nonempty</text>
+<text x="28" y="853.04" font-size="14" fill="#202c3a" font-weight="600">Weight sequences by the tree</text>
+<text x="28" y="873.32" font-size="12" fill="#56657a">Sum branch length per descendant; normalize,</text>
+<text x="28" y="888.32" font-size="12" fill="#56657a">floor at 0.02, then normalize again.</text>
 </g>
 <g data-stage="consistency">
-<rect x="16" y="838" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="857.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring · If ≥2 nonempty</text>
-<text x="28" y="880.04" font-size="14" fill="#202c3a" font-weight="600">Apply posterior consistency</text>
-<text x="28" y="900.32" font-size="12" fill="#56657a">Mix direct and third-sequence support; core</text>
-<text x="28" y="915.32" font-size="12" fill="#56657a">votes use coverage. First factor ≥0.03.</text>
-</g>
-<g data-stage="profile_support">
-<rect x="16" y="983" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="1002.96" font-size="11" fill="#56657a" font-weight="600">Assembly strategy · If ≥2 nonempty</text>
-<text x="28" y="1025.04" font-size="14" fill="#202c3a" font-weight="600">Score guide-tree merges</text>
-<text x="28" y="1045.32" font-size="12" fill="#56657a">Visit child profiles bottom-up; sum posteriors</text>
-<text x="28" y="1060.32" font-size="12" fill="#56657a">weighted by both sequence weights.</text>
+<rect x="16" y="948" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="967.96" font-size="11" fill="#56657a" font-weight="600">Residue scoring · If ≥2 nonempty</text>
+<text x="28" y="990.04" font-size="14" fill="#202c3a" font-weight="600">Propagate pair support</text>
+<text x="28" y="1010.32" font-size="12" fill="#56657a">Mix direct and third-sequence support; first</text>
+<text x="28" y="1025.32" font-size="12" fill="#56657a">factors ≥0.03; weight core votes by coverage.</text>
 </g>
 <g data-stage="decode">
-<rect x="16" y="1096" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="1115.96" font-size="11" fill="#56657a" font-weight="600">Alignment algorithm · If ≥2 nonempty</text>
-<text x="28" y="1138.04" font-size="14" fill="#202c3a" font-weight="600">Decode expected accuracy</text>
-<text x="28" y="1158.32" font-size="12" fill="#56657a">Dynamic programming maximizes support;</text>
-<text x="28" y="1173.32" font-size="12" fill="#56657a">match only &gt;0, restore unsupported columns.</text>
+<rect x="16" y="1093" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="1112.96" font-size="11" fill="#56657a" font-weight="600">Alignment algorithm · If ≥2 nonempty</text>
+<text x="28" y="1135.04" font-size="14" fill="#202c3a" font-weight="600">Match profile columns</text>
+<text x="28" y="1155.32" font-size="12" fill="#56657a">Use monotone DP to maximize weighted</text>
+<text x="28" y="1170.32" font-size="12" fill="#56657a">posterior support; matches &gt;0, skips cost 0.</text>
 </g>
-<g data-stage="hubs">
-<rect x="16" y="1217" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="1236.96" font-size="11" fill="#56657a" font-weight="600">If &gt;64 nonempty</text>
-<text x="28" y="1259.04" font-size="14" fill="#202c3a" font-weight="600">Propagate through core hubs</text>
-<text x="28" y="1279.32" font-size="12" fill="#56657a">Score each extra sequence against 24 nearest</text>
-<text x="28" y="1294.32" font-size="12" fill="#56657a">hubs; mix paths through other hubs.</text>
+<g data-stage="merge">
+<rect x="16" y="1206" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="1225.96" font-size="11" fill="#56657a" font-weight="600">Assembly strategy · If ≥2 nonempty</text>
+<text x="28" y="1248.04" font-size="14" fill="#202c3a" font-weight="600">Merge child alignments</text>
+<text x="28" y="1268.32" font-size="12" fill="#56657a">Join guide-tree child profiles; restore</text>
+<text x="28" y="1283.32" font-size="12" fill="#56657a">unsupported columns in their original order.</text>
 </g>
-<g data-stage="placement">
-<rect x="16" y="1330" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
-<text x="28" y="1349.96" font-size="11" fill="#56657a" font-weight="600">If &gt;64 nonempty</text>
-<text x="28" y="1372.04" font-size="14" fill="#202c3a" font-weight="600">Place sequences on the core</text>
-<text x="28" y="1392.32" font-size="12" fill="#56657a">Align extras to fixed core columns; scale hub</text>
-<text x="28" y="1407.32" font-size="12" fill="#56657a">support by weight and aligned fraction.</text>
+<g data-stage="add">
+<rect x="16" y="1327" width="316" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
+<text x="28" y="1346.96" font-size="11" fill="#56657a" font-weight="600">If &gt;64 nonempty</text>
+<text x="28" y="1369.04" font-size="14" fill="#202c3a" font-weight="600">Place remaining sequences</text>
+<text x="28" y="1389.32" font-size="12" fill="#56657a">Align to core columns using weighted posteriors</text>
+<text x="28" y="1404.32" font-size="12" fill="#56657a">from the 24 nearest core members.</text>
 </g>
 <g data-stage="assemble">
-<rect x="16" y="1443" width="316" height="68" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
-<text x="28" y="1464.04" font-size="14" fill="#202c3a" font-weight="600">Assemble and export rows</text>
-<text x="28" y="1484.32" font-size="12" fill="#56657a">Pack core inserts if needed; restore empty rows</text>
-<text x="28" y="1499.32" font-size="12" fill="#56657a">and write aligned FASTA.</text>
+<rect x="16" y="1440" width="316" height="68" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
+<text x="28" y="1461.04" font-size="14" fill="#202c3a" font-weight="600">Assemble the final alignment</text>
+<text x="28" y="1481.32" font-size="12" fill="#56657a">Use maximum insert length per slot; restore</text>
+<text x="28" y="1496.32" font-size="12" fill="#56657a">empty gap rows; write aligned FASTA.</text>
 </g>
 <g data-input="proteins">
 <rect x="16" y="64" width="218" height="48" fill="#edf2f3" rx="6"/>
@@ -121,13 +121,13 @@
 <g data-input="model">
 <rect x="246" y="64" width="218" height="48" fill="#edf2f3" rx="6"/>
 <text x="355" y="84.68" font-size="13" fill="#202c3a" font-weight="600" text-anchor="middle">Encoder model</text>
-<text x="355" y="101.96" font-size="11" fill="#56657a" text-anchor="middle">SESP via env</text>
+<text x="355" y="101.96" font-size="11" fill="#56657a" text-anchor="middle">SESP weights</text>
 </g>
 <g>
-<rect x="16" y="1535" width="316" height="48" fill="none" rx="6" stroke="#202c3a" stroke-width="1.5"/>
-<text x="174" y="1555.68" font-size="13" fill="#202c3a" font-weight="600" text-anchor="middle">Alignment</text>
-<text x="174" y="1572.96" font-size="11" fill="#56657a" text-anchor="middle">aligned FASTA</text>
+<rect x="16" y="1532" width="316" height="48" fill="none" rx="6" stroke="#202c3a" stroke-width="1.5"/>
+<text x="174" y="1552.68" font-size="13" fill="#202c3a" font-weight="600" text-anchor="middle">Alignment</text>
+<text x="174" y="1569.96" font-size="11" fill="#56657a" text-anchor="middle">aligned FASTA</text>
 </g>
-<rect x="16" y="1601" width="8" height="8" transform="rotate(45 20 1605)" fill="#D55E00"/>
-<text x="30" y="1608.96" font-size="11" fill="#56657a">step uses a method outside the reference library (figure 2)</text>
+<rect x="16" y="1598" width="8" height="8" transform="rotate(45 20 1602)" fill="#D55E00"/>
+<text x="30" y="1605.96" font-size="11" fill="#56657a">step uses a method outside the reference library (figure 2)</text>
 </svg>
