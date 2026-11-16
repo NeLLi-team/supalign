@@ -175,6 +175,9 @@ fn run() -> Result<(), String> {
 
 /// Ask a running `ml/embed_server.py` for the embeddings of `input`. The server
 /// writes them to a temporary file beside `output`, which is read and removed.
+/// The file name carries the process id and must not exist beforehand. A
+/// request is one line with a tab between the two paths, so paths that
+/// contain a tab or a line break are refused.
 #[cfg(unix)]
 fn embeddings_from_server(socket: &Path, input: &str, output: &str) -> Result<Embeddings, String> {
     use std::io::{BufRead, BufReader, Write};
@@ -184,10 +187,21 @@ fn embeddings_from_server(socket: &Path, input: &str, output: &str) -> Result<Em
         std::path::absolute(path).map_err(|e| format!("{path}: {e}"))
     };
     let fasta = absolute(input)?;
-    let target = PathBuf::from(format!("{}.semb", absolute(output)?.display()));
+    let target = PathBuf::from(format!(
+        "{}.{}.semb",
+        absolute(output)?.display(),
+        std::process::id()
+    ));
+    if target.exists() {
+        return Err(format!("{}: temporary file exists", target.display()));
+    }
+    let request = format!("{}\t{}", fasta.display(), target.display());
+    if request.matches('\t').count() != 1 || request.contains(['\n', '\r']) {
+        return Err("--embed-server: paths must not contain a tab or a line break".to_string());
+    }
     let mut stream =
         UnixStream::connect(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
-    writeln!(stream, "{}\t{}", fasta.display(), target.display()).map_err(|e| e.to_string())?;
+    writeln!(stream, "{request}").map_err(|e| e.to_string())?;
     let mut reply = String::new();
     BufReader::new(&stream)
         .read_line(&mut reply)

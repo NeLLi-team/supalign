@@ -89,9 +89,42 @@ def local_table() -> pl.DataFrame:
     return pl.concat(frames)
 
 
+def cohort() -> pl.DataFrame:
+    """The families of the cohort, from its manifest: dataset, key and split."""
+    path = PROJECT / "data" / "bench" / "paper940" / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    return pl.DataFrame(
+        [
+            {
+                "dataset": row["dataset"],
+                "key": row["key"],
+                "split": split_of(row["key"]),
+            }
+            for row in manifest["families"]
+        ]
+    )
+
+
 def all_rows() -> pl.DataFrame:
-    """Per-family rows of every tool."""
-    return pl.concat([local_table(), frozen_table()])
+    """Per-family rows of every tool, on the grid of cohort families.
+
+    A tool gets one row for every family of each dataset it has results for.
+    A family without a result is added with status ``pending``, and a result
+    whose status is not ``ok`` scores zero, whatever the source table holds.
+    """
+    rows = pl.concat([local_table(), frozen_table()])
+    if rows.select("tool", "key").is_duplicated().any():
+        raise ValueError("a tool has two rows for one family")
+    grid = rows.select("tool", "dataset").unique().join(cohort(), on="dataset")
+    scored = pl.col("status") == "ok"
+    return grid.join(
+        rows.drop("dataset", "split"), on=["tool", "key"], how="left"
+    ).with_columns(
+        pl.col("status").fill_null("pending"),
+        pl.when(scored).then(pl.col("sp")).otherwise(0.0).alias("sp"),
+        pl.when(scored).then(pl.col("tc")).otherwise(0.0).alias("tc"),
+        pl.col("wall_s").fill_null(0.0),
+    )
 
 
 def summary(rows: pl.DataFrame, split: str | None = None) -> pl.DataFrame:
@@ -103,14 +136,10 @@ def summary(rows: pl.DataFrame, split: str | None = None) -> pl.DataFrame:
     """
     if split is not None:
         rows = rows.filter(pl.col("split") == split)
-    cohort = (
-        all_rows()
-        .filter(pl.col("tool") == "supalign, no model")
-        .select("dataset", "key", "split")
-    )
+    families = cohort()
     if split is not None:
-        cohort = cohort.filter(pl.col("split") == split)
-    sizes = cohort.group_by("dataset").agg(pl.len().alias("n_families"))
+        families = families.filter(pl.col("split") == split)
+    sizes = families.group_by("dataset").agg(pl.len().alias("n_families"))
     return (
         rows.group_by("tool", "dataset")
         .agg(
@@ -204,23 +233,33 @@ def paired(
 
     One row per dataset and metric: the mean difference, the number of
     families where ``tool_a`` is better, worse or equal, and the two-sided
-    p-value.
+    p-value. ``rows`` comes from ``all_rows``, so both tools have a row for
+    every family of a dataset, and a failed family counts as zero.
     """
     from scipy.stats import wilcoxon  # noqa: PLC0415  # only this function needs scipy
 
     if split is not None:
         rows = rows.filter(pl.col("split") == split)
+    pending = pl.col("status") == "pending"
     first = rows.filter(pl.col("tool") == tool_a).select(
-        "dataset", "key", pl.col("sp").alias("sp_a"), pl.col("tc").alias("tc_a")
+        "dataset",
+        "key",
+        pl.col("sp").alias("sp_a"),
+        pl.col("tc").alias("tc_a"),
+        pending.alias("pending_a"),
     )
     second = rows.filter(pl.col("tool") == tool_b).select(
-        "key", pl.col("sp").alias("sp_b"), pl.col("tc").alias("tc_b")
+        "key",
+        pl.col("sp").alias("sp_b"),
+        pl.col("tc").alias("tc_b"),
+        pending.alias("pending_b"),
     )
     joined = first.join(second, on="key")
     out = []
     for dataset in DATASETS:
         part = joined.filter(pl.col("dataset") == dataset)
-        if part.height == 0:
+        # A dataset that one of the tools did not finish is not compared.
+        if part.height == 0 or (part["pending_a"] | part["pending_b"]).any():
             continue
         for metric in ("sp", "tc"):
             diff = (part[f"{metric}_a"] - part[f"{metric}_b"]).to_numpy()

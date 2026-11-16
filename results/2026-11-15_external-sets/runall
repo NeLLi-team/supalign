@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# External check of supalign on three benchmark sets that took no part in any
+# setting: SABRE (from SABmark 1.65, 423 sets), OXBench (395) and PREFAB 4
+# (1,681), from the bench 1.0 collection of R. C. Edgar. One set at a time,
+# 8 threads, pinned cores, inputs and outputs on a RAM disk.
+#
+# Usage: results/2026-11-15_external-sets/runall [STAGE...]
+#   stages: prepare homologs classical fast teacher-gpu student baselines
+#   (default: all). FORCE=1 reruns finished sets.
+#
+# Needs: the release binary, the packed student model, a free GPU 0 for the
+# teacher-gpu stage, and data/train/ for the homologs stage.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+HERE="$ROOT/results/2026-11-15_external-sets"
+ENV_BIN="$ROOT/.pixi/envs/default/bin"
+ML_PY="$ROOT/.pixi/envs/ml/bin/python"
+TIMING_DIR="${TIMING_DIR:-/dev/shm/supalign-timing}"
+CORES="${CORES:-8-15}"
+GPU="${GPU:-GPU-c2b26c86-ed5d-6065-7705-5dca3ef17ea6}"
+HEAD="$ROOT/data/train/models/head-v2-drop"
+SOCKET="${SOCKET:-${XDG_RUNTIME_DIR:-/tmp}/supalign-embed-ext.sock}"
+URL="https://www.drive5.com/bench/bench.tar.gz"
+SHA256="0728653fd132b96a019c189f92a3fb8829fbb5971d43884199af0fe1b1afa436"
+SOURCE="$ROOT/data/bench/external/drive5-bench"
+BUILT="$ROOT/supalign/target/release/supalign"
+# Copy first and hash the copy, so the recorded hash is that of the timed
+# file even when the build changes meanwhile. The name holds the hash, so a
+# rebuild never replaces a binary that another run is executing.
+mkdir -p "$TIMING_DIR/bin"
+STAGED="$(mktemp "$TIMING_DIR/bin/staged.XXXXXX")"
+cp "$BUILT" "$STAGED"
+BIN_SHA="$(sha256sum "$STAGED" | cut -d" " -f1)"
+BIN="$TIMING_DIR/bin/supalign-${BIN_SHA:0:16}"
+chmod +x "$STAGED"
+mv "$STAGED" "$BIN"
+# -I: the scripts read downloaded files, so Python ignores the environment
+# and the working directory when it looks for modules.
+EXT=("$ENV_BIN/python" -I "$HERE/extbench.py")
+
+mkdir -p "$TIMING_DIR/bin" "$TIMING_DIR/models" "$TIMING_DIR/runs-ext" "$ROOT/work/logs" "$ROOT/work/runs-ext"
+for model in student-esm35.sesp student-esm35.sesp.params; do
+    [[ -f "$TIMING_DIR/models/$model" ]] || cp "$ROOT/data/models/$model" "$TIMING_DIR/models/"
+done
+
+stage_prepare() {
+    mkdir -p "$SOURCE"
+    [[ -f "$SOURCE/bench.tar.gz" ]] || curl -sL -o "$SOURCE/bench.tar.gz" "$URL"
+    echo "$SHA256  $SOURCE/bench.tar.gz" | sha256sum --check --quiet
+    [[ -d "$SOURCE/bench1.0" ]] || tar -xzf "$SOURCE/bench.tar.gz" -C "$SOURCE"
+    [[ -d "$TIMING_DIR/bench1.0" ]] || cp -r "$SOURCE/bench1.0" "$TIMING_DIR/"
+}
+
+stage_homologs() {
+    "${EXT[@]}" homologs --threads 8 --cores "$CORES"
+}
+
+timed() {  # LABEL COMMAND
+    local label="$1" started revision dirty=false rerun=()
+    [[ -z "${FORCE:-}" ]] || rerun=(--rerun)
+    started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    revision="$(git -C "$ROOT" rev-parse HEAD)"
+    [[ -z "$(git -C "$ROOT" status --porcelain -- supalign)" ]] || dirty=true
+    SUPALIGN_EXT_RUNS="$TIMING_DIR/runs-ext" SUPALIGN_EXT_COLLECTION="$TIMING_DIR/bench1.0" \
+        "${EXT[@]}" run --tool "$label" --cmd "$2" --threads 8 --cores "$CORES" "${rerun[@]}" \
+        > "$ROOT/work/logs/ext-$label.log" 2>&1
+    mkdir -p "$ROOT/work/runs-ext/$label"
+    cp -r "$TIMING_DIR/runs-ext/$label/." "$ROOT/work/runs-ext/$label/"
+    "${EXT[@]}" score --tool "$label" >> "$ROOT/work/logs/ext-$label.log" 2>&1
+    printf '{"label": "%s", "started_utc": "%s", "git_revision": "%s", "supalign_source_dirty": %s, "supalign_binary_sha256": "%s", "cores": "%s"}\n' \
+        "$label" "$started" "$revision" "$dirty" "$BIN_SHA" "$CORES" \
+        > "$ROOT/work/runs-ext/$label/provenance.json"
+    echo "done $label"
+}
+
+stage_classical() {
+    timed supalign "$BIN {in} {out} --threads {threads}"
+}
+
+stage_fast() {
+    timed supalign-fast "$BIN {in} {out} --threads {threads} --fast"
+}
+
+stage_student() {
+    timed supalign-student "$BIN {in} {out} --threads {threads} --model $TIMING_DIR/models/student-esm35.sesp"
+}
+
+stage_teacher_gpu() {
+    CUDA_VISIBLE_DEVICES="$GPU" CONDA_PREFIX="$ROOT/.pixi/envs/ml" taskset -c "$CORES" \
+        "$ML_PY" "$ROOT/ml/embed_server.py" --head "$HEAD" --socket "$SOCKET" \
+        > "$ROOT/work/logs/ext-embed-server.log" 2>&1 &
+    local server=$!
+    until [[ -S "$SOCKET" ]]; do
+        kill -0 "$server" 2>/dev/null || { echo "embedding server failed; see work/logs/ext-embed-server.log" >&2; return 1; }
+        sleep 1
+    done
+    timed supalign-teacher-gpu "$BIN {in} {out} --threads {threads} --embed-server $SOCKET"
+    "$ENV_BIN/python" "$ROOT/ml/embed_client.py" "$SOCKET" quit
+    wait
+}
+
+stage_baselines() {
+    timed kalign "$ENV_BIN/kalign -i {in} -o {out} --format fasta -n {threads}"
+    # FAMSA spins when its worker count equals the core mask; 7 workers, as
+    # in the cohort evaluation.
+    timed famsa "$ENV_BIN/famsa -t 7 {in} {out}"
+    timed clustalo "$ENV_BIN/clustalo -i {in} -o {out} --outfmt=fa --threads={threads} --force"
+    PATH="$ENV_BIN:$PATH" timed mafft "mafft --auto --thread {threads} {in} > {out}"
+}
+
+stages=("$@")
+[[ ${#stages[@]} -gt 0 ]] || stages=(prepare homologs classical fast teacher-gpu student baselines)
+for stage in "${stages[@]}"; do
+    "stage_${stage//-/_}"
+done

@@ -16,6 +16,10 @@ def main() -> int:
         request = "quit"
     elif len(sys.argv) == 4:
         request = f"{Path(sys.argv[2]).resolve()}\t{Path(sys.argv[3]).resolve()}"
+        # A request is one line with one tab between the two paths.
+        if request.count("\t") != 1 or "\n" in request or "\r" in request:
+            sys.stderr.write("paths must not contain a tab or a line break\n")
+            return 2
     else:
         sys.stderr.write(__doc__)
         return 2

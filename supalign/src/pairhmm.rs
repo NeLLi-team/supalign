@@ -76,10 +76,20 @@ pub struct Workspace {
     /// Scratch for callers that build emission rows from a per-class profile.
     pub profile: Vec<f32>,
     emis: Vec<f32>,
+    /// Forward values of the match state, `(n + 1) x (m + 1)`.
     fmat: Vec<f32>,
+    /// Forward values of the two vertical gap states at every `GAP_BLOCK`-th
+    /// row, and of the rows of the block that the backward pass is in.
+    gap_checkpoints: [Vec<f32>; 2],
+    gap_block: [Vec<f32>; 2],
+    /// Scale factor of each row of the forward pass.
+    scales: Vec<f32>,
     rows: [Vec<f32>; 14],
     log_s: Vec<f64>,
-    log_z_terms: Vec<f64>,
+    /// Per row: log weight of the alignments whose core ends in that row, and
+    /// the posterior probability that the core ends in an earlier row.
+    end_terms: Vec<f64>,
+    ends_before: Vec<f64>,
     tmp_col: Vec<u32>,
     tmp_val: Vec<f32>,
     row_start: Vec<u32>,
@@ -112,7 +122,7 @@ pub fn posterior(
     cutoff: f32,
     row_cap: usize,
 ) -> (SparseMat, f64) {
-    let (sparse, check) = posterior_scaled(ws, n, m, model, cutoff, row_cap);
+    let (sparse, check) = posterior_scaled(ws, n, m, model, cutoff, row_cap, GAP_TERM_BELOW);
     if check.is_consistent() {
         return (sparse, check.log_z_forward);
     }
@@ -132,29 +142,99 @@ pub fn posterior(
 pub static FALLBACKS: AtomicU64 = AtomicU64::new(0);
 pub static LOG_SPACE_FALLBACKS: AtomicU64 = AtomicU64::new(0);
 
-/// Two identities that the scaled recursion must satisfy.
+/// Largest accepted difference between the forward and backward log
+/// partition functions, and largest accepted deviation of a row's total
+/// posterior mass from one.
+const LOG_Z_TOLERANCE: f64 = 0.02;
+const ROW_TOLERANCE: f64 = 0.02;
+/// A row whose match and flank terms reach this total needs no gap term: at
+/// most a quarter of the tolerance can be missing from it.
+const GAP_TERM_BELOW: f64 = 1.0 - ROW_TOLERANCE / 4.0;
+
+/// Identities that the scaled recursion must satisfy.
 ///
-/// The partition function computed by the forward pass equals the one
-/// computed by the backward pass, and the expected number of aligned residue
-/// pairs is at least one, because every alignment has a match. Single
-/// precision with one scale per row keeps about 38 orders of magnitude inside
-/// a row. That loses an alignment which starts after another, non-collinear
-/// alignment has already built a large weight (swapped domains, some repeat
-/// arrangements). Both identities then fail, and the pair is recomputed in
-/// log space.
+/// One scale per row keeps about 38 orders of magnitude inside a row in single
+/// precision. That is not enough when two alignments that cannot lie on one
+/// path are both likely (swapped domains, some repeat arrangements): where
+/// one of them outweighs the other by more than the range, the forward pass
+/// drops the weaker one, and the backward pass can drop the other.
+///
+/// Two tests detect every such loss of more than about 2% of the probability.
+/// The partition function of the forward pass equals that of the backward
+/// pass. And every residue of the first sequence is in exactly one of four
+/// places: matched, in a gap, before the core or after it. The posterior
+/// probabilities of these, each a product of a forward and a backward value,
+/// therefore sum to one in every row; a row where the two passes kept
+/// different alignments sums to less.
 struct Check {
     log_z_forward: f64,
     log_z_backward: f64,
-    expected_pairs: f64,
+    /// Largest deviation of a row's total posterior mass from one.
+    worst_row: f64,
 }
 
 impl Check {
     fn is_consistent(&self) -> bool {
-        (self.log_z_forward - self.log_z_backward).abs() < 0.05 && self.expected_pairs > 0.9
+        (self.log_z_forward - self.log_z_backward).abs() < LOG_Z_TOLERANCE
+            && self.worst_row < ROW_TOLERANCE
     }
 }
 
-/// The scaled, vectorised forward-backward recursion.
+/// Number of rows between stored forward values of the vertical gap states.
+/// The backward pass recomputes the rows in between, one block at a time, so
+/// that the row test reads them from the cache and not from a full matrix.
+const GAP_BLOCK: usize = 8;
+
+/// Recompute the forward values of one vertical gap state for the rows
+/// `after + 1 ..= last`, from the stored row `after` (`checkpoint`), with the
+/// operations of the forward pass. Row `r` goes to slot `r - after` of `block`.
+fn rebuild_gap_rows(
+    block: &mut [f32],
+    checkpoint: &[f32],
+    (fmat, scales, after, last): (&[f32], &[f32], usize, usize),
+    open: f32,
+    extend: f32,
+) {
+    let width = checkpoint.len();
+    block[..width].copy_from_slice(checkpoint);
+    for row in after + 1..=last {
+        let inv = 1.0 / scales[row - 1];
+        let (previous, current) = block.split_at_mut((row - after) * width);
+        let previous = &previous[(row - after - 1) * width..];
+        let matches = &fmat[(row - 1) * width..row * width];
+        kernels::lin2(
+            &mut current[1..width],
+            open * inv,
+            &matches[1..],
+            extend * inv,
+            &previous[1..width],
+        );
+    }
+}
+
+/// Fold the total posterior mass of one row into the largest deviation so far.
+fn worst_deviation(worst: f64, row_mass: f64) -> f64 {
+    let deviation = (row_mass - 1.0).abs();
+    if deviation.is_nan() {
+        f64::INFINITY
+    } else {
+        worst.max(deviation)
+    }
+}
+
+/// Posterior probability, for each row, that the core ends in an earlier row.
+fn ends_before(end_terms: &[f64], log_z: f64, out: &mut Vec<f64>) {
+    out.clear();
+    out.push(0.0);
+    let mut total = 0.0f64;
+    for term in end_terms {
+        out.push(total);
+        total += (term - log_z).exp();
+    }
+}
+
+/// The scaled, vectorised forward-backward recursion. The row test adds the
+/// gap term only in rows whose other terms sum to less than `gap_term_below`.
 fn posterior_scaled(
     ws: &mut Workspace,
     n: usize,
@@ -162,6 +242,7 @@ fn posterior_scaled(
     model: &PairModel,
     cutoff: f32,
     row_cap: usize,
+    gap_term_below: f64,
 ) -> (SparseMat, Check) {
     assert!(n > 0 && m > 0, "empty sequence");
     assert_eq!(ws.emis.len(), n * m, "emissions not filled for this pair");
@@ -179,9 +260,22 @@ fn posterior_scaled(
     for i in 1..=n {
         ws.fmat[i * (m + 1)] = 0.0;
     }
+    // The gap rows follow the same rule: only the stored row 0 must be zero.
+    for (checkpoints, block) in ws.gap_checkpoints.iter_mut().zip(&mut ws.gap_block) {
+        if checkpoints.len() < (n / GAP_BLOCK + 1) * (m + 1) {
+            checkpoints.resize((n / GAP_BLOCK + 1) * (m + 1), 0.0);
+        }
+        checkpoints[..m + 1].iter_mut().for_each(|v| *v = 0.0);
+        if block.len() < (GAP_BLOCK + 1) * (m + 1) {
+            block.resize((GAP_BLOCK + 1) * (m + 1), 0.0);
+        }
+    }
+    ws.scales.clear();
+    ws.scales.resize(n + 1, 1.0);
     ws.log_s.clear();
     ws.log_s.resize(n + 2, 0.0);
-    ws.log_z_terms.clear();
+    ws.end_terms.clear();
+    ws.end_terms.resize(n, f64::NEG_INFINITY);
 
     let tw_x = model.flank_weights(n);
     let tw_y = model.flank_weights(m);
@@ -245,21 +339,27 @@ fn posterior_scaled(
 
         let z_row = kernels::dot(&cm[1..m + 1], &end_y[1..m + 1]);
         if z_row > 0.0 {
-            ws.log_z_terms
-                .push((z_row as f64 * tw_x[n - i] as f64).ln() + ws.log_s[i]);
+            ws.end_terms[i - 1] = (z_row as f64 * tw_x[n - i] as f64).ln() + ws.log_s[i];
         }
         let mut c = kernels::sum3(&cm[1..m + 1], &x1c[1..m + 1], &x2c[1..m + 1]);
         if c.is_nan() || c <= TINY {
             c = 1.0;
         }
         ws.log_s[i + 1] = ws.log_s[i] + (c as f64).ln();
+        ws.scales[i] = c;
         inv = 1.0 / c;
+        if i % GAP_BLOCK == 0 {
+            let slot = i / GAP_BLOCK * (m + 1);
+            ws.gap_checkpoints[0][slot + 1..slot + m + 1].copy_from_slice(&x1c[1..m + 1]);
+            ws.gap_checkpoints[1][slot + 1..slot + m + 1].copy_from_slice(&x2c[1..m + 1]);
+        }
         std::mem::swap(g1p, g1c);
         std::mem::swap(g2p, g2c);
         std::mem::swap(x1p, x1c);
         std::mem::swap(x2p, x2c);
     }
-    let log_z = log_sum_exp(&ws.log_z_terms);
+    let log_z = log_sum_exp(&ws.end_terms);
+    ends_before(&ws.end_terms, log_z, &mut ws.ends_before);
     STAGE_NANOS[0].fetch_add(clock.elapsed().as_nanos() as u64, Ordering::Relaxed);
     let clock = Instant::now();
     let mut extract_nanos = 0u64;
@@ -278,7 +378,12 @@ fn posterior_scaled(
     ws.row_start.resize(n + 2, 0);
     let mut log_r = 0.0f64;
     let mut z_backward_terms: Vec<f64> = Vec::with_capacity(n);
-    let mut expected_pairs = 0.0f64;
+    // Posterior probability that the core starts in a later row, and the
+    // largest deviation of a row's total posterior mass from one.
+    let mut starts_after = 0.0f64;
+    let mut worst_row = 0.0f64;
+    // First row of the block whose gap rows are in `ws.gap_block`.
+    let mut built_block = usize::MAX;
     inv = 1.0;
     for i in (1..=n).rev() {
         // we[j] = e(i+1,j) * B_M(i+1,j) / scale: the diagonal continuation.
@@ -338,16 +443,46 @@ fn posterior_scaled(
         let extract_clock = Instant::now();
         let k = (ws.log_s[i] + log_r - log_z).exp();
         let fm = &ws.fmat[i * (m + 1) + 1..(i + 1) * (m + 1)];
-        // Terms of the two consistency identities (see `Check`).
+        // Terms of the consistency identities (see `Check`): residue i is
+        // matched, in a gap, before the core or after it.
+        let matched = kernels::dot(fm, &bm[1..m + 1]) as f64;
+        let mut row_mass = matched * k + starts_after + ws.ends_before[i];
+        // The gap term needs the forward gap rows of this block, which are
+        // recomputed, so it is added only where the other terms leave room.
+        if row_mass.is_nan() || row_mass < gap_term_below {
+            let block_start = (i - 1) / GAP_BLOCK * GAP_BLOCK;
+            if built_block != block_start {
+                let last = (block_start + GAP_BLOCK).min(n);
+                let gaps = [(d1, e1), (d2, e2)];
+                for (g, &(open, extend)) in gaps.iter().enumerate() {
+                    let checkpoint = &ws.gap_checkpoints[g][block_start / GAP_BLOCK * (m + 1)..];
+                    let rows = (&ws.fmat[..], &ws.scales[..], block_start, last);
+                    rebuild_gap_rows(
+                        &mut ws.gap_block[g],
+                        &checkpoint[..m + 1],
+                        rows,
+                        open,
+                        extend,
+                    );
+                }
+                built_block = block_start;
+            }
+            let slot = (i - block_start) * (m + 1) + 1..(i - block_start + 1) * (m + 1);
+            let in_gap = kernels::dot(&ws.gap_block[0][slot.clone()], &bx1[1..m + 1]) as f64
+                + kernels::dot(&ws.gap_block[1][slot], &bx2[1..m + 1]) as f64;
+            row_mass += in_gap * k;
+        }
+        worst_row = worst_deviation(worst_row, row_mass);
         let started = kernels::dot3(
             &start_y[1..m + 1],
             &ws.emis[(i - 1) * m..i * m],
             &bm[1..m + 1],
         );
         if started > 0.0 {
-            z_backward_terms.push((started as f64 * tw_x[i - 1] as f64).ln() + log_r);
+            let term = (started as f64 * tw_x[i - 1] as f64).ln() + log_r;
+            z_backward_terms.push(term);
+            starts_after += (term - log_z).exp();
         }
-        expected_pairs += kernels::dot(fm, &bm[1..m + 1]) as f64 * k;
         ws.row_start[i] = ws.tmp_col.len() as u32;
         let threshold = cutoff as f64 / k;
         let screen = (threshold * 0.999).clamp(0.0, f32::MAX as f64) as f32;
@@ -399,7 +534,7 @@ fn posterior_scaled(
     let check = Check {
         log_z_forward: log_z,
         log_z_backward: log_sum_exp(&z_backward_terms),
-        expected_pairs,
+        worst_row,
     };
     (out, check)
 }
@@ -433,8 +568,15 @@ fn posterior_scaled_f64(
 
     // Forward: fm[i][j] is the match weight divided by the scale exp(log_s[i]).
     let mut fm = vec![0.0f64; (n + 1) * width];
+    // For the row test, as in `posterior_scaled`: the forward values of the
+    // two vertical gap states at every `GAP_BLOCK`-th row, and all row scales.
+    let mut checkpoints = [
+        vec![0.0f64; (n / GAP_BLOCK + 1) * width],
+        vec![0.0f64; (n / GAP_BLOCK + 1) * width],
+    ];
+    let mut scales = vec![1.0f64; n + 1];
     let mut log_s = vec![0.0f64; n + 2];
-    let mut z_terms: Vec<f64> = Vec::with_capacity(n);
+    let mut end_terms = vec![f64::NEG_INFINITY; n];
     let (mut g1p, mut g2p) = (vec![0.0f64; width], vec![0.0f64; width]);
     let (mut x1p, mut x2p) = (vec![0.0f64; width], vec![0.0f64; width]);
     let mut inv = 1.0f64;
@@ -461,16 +603,24 @@ fn posterior_scaled_f64(
             z_row += cm * tw_y[m - j];
         }
         if z_row > 0.0 {
-            z_terms.push((z_row * tw_x[n - i]).ln() + log_s[i]);
+            end_terms[i - 1] = (z_row * tw_x[n - i]).ln() + log_s[i];
         }
         if total.is_nan() || total <= SMALL {
             total = 1.0;
         }
         log_s[i + 1] = log_s[i] + total.ln();
+        scales[i] = total;
         inv = 1.0 / total;
+        if i % GAP_BLOCK == 0 {
+            let slot = i / GAP_BLOCK * width;
+            checkpoints[0][slot..slot + width].copy_from_slice(&x1c);
+            checkpoints[1][slot..slot + width].copy_from_slice(&x2c);
+        }
         (g1p, g2p, x1p, x2p) = (g1c, g2c, x1c, x2c);
     }
-    let log_z = log_sum_exp(&z_terms);
+    let log_z = log_sum_exp(&end_terms);
+    let mut before = Vec::with_capacity(n + 1);
+    ends_before(&end_terms, log_z, &mut before);
 
     // Backward, emitting posterior rows from the last to the first.
     let mut rows: Vec<Vec<(u32, f32)>> = vec![Vec::new(); n];
@@ -481,7 +631,13 @@ fn posterior_scaled_f64(
     );
     let mut log_r = 0.0f64;
     let mut z_backward_terms: Vec<f64> = Vec::with_capacity(n);
-    let mut expected_pairs = 0.0f64;
+    let mut starts_after = 0.0f64;
+    let mut worst_row = 0.0f64;
+    let mut block = [
+        vec![0.0f64; (GAP_BLOCK + 1) * width],
+        vec![0.0f64; (GAP_BLOCK + 1) * width],
+    ];
+    let mut built_block = usize::MAX;
     inv = 1.0;
     for i in (1..=n).rev() {
         let end_i = tw_x[n - i] * (-log_r).exp();
@@ -492,6 +648,7 @@ fn posterior_scaled_f64(
             vec![0.0f64; width],
         );
         let (mut y1, mut y2, mut total, mut started) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let mut matched = 0.0f64;
         for j in (1..=m).rev() {
             // Diagonal continuation into the match at (i + 1, j + 1).
             let diag = if i < n && j < m {
@@ -512,13 +669,42 @@ fn posterior_scaled_f64(
             total += value + bx1[j] + bx2[j];
             started += tw_y[j - 1] * e(i, j) * value;
             let p = fm[i * width + j] * value * k;
-            expected_pairs += p;
+            matched += p;
             if p >= cutoff as f64 && p > 0.0 {
                 rows[i - 1].push(((j - 1) as u32, p.min(1.0) as f32));
             }
         }
+        let mut row_mass = matched + starts_after + before[i];
+        if row_mass.is_nan() || row_mass < GAP_TERM_BELOW {
+            let block_start = (i - 1) / GAP_BLOCK * GAP_BLOCK;
+            if built_block != block_start {
+                let last = (block_start + GAP_BLOCK).min(n);
+                let gaps = [(d1, e1), (d2, e2)];
+                for (g, &(open, extend)) in gaps.iter().enumerate() {
+                    let slot = block_start / GAP_BLOCK * width;
+                    block[g][..width].copy_from_slice(&checkpoints[g][slot..slot + width]);
+                    for row in block_start + 1..=last {
+                        let (at, scale) = ((row - block_start) * width, 1.0 / scales[row - 1]);
+                        for j in 1..=m {
+                            let from_match = open * fm[(row - 1) * width + j];
+                            block[g][at + j] =
+                                scale * (from_match + extend * block[g][at - width + j]);
+                        }
+                    }
+                }
+                built_block = block_start;
+            }
+            let at = (i - block_start) * width;
+            let in_gap: f64 = (1..=m)
+                .map(|j| block[0][at + j] * bx1[j] + block[1][at + j] * bx2[j])
+                .sum();
+            row_mass += in_gap * k;
+        }
+        worst_row = worst_deviation(worst_row, row_mass);
         if started > 0.0 {
-            z_backward_terms.push((started * tw_x[i - 1]).ln() + log_r);
+            let term = (started * tw_x[i - 1]).ln() + log_r;
+            z_backward_terms.push(term);
+            starts_after += (term - log_z).exp();
         }
         if total.is_nan() || total <= SMALL {
             total = 1.0;
@@ -539,7 +725,7 @@ fn posterior_scaled_f64(
     let check = Check {
         log_z_forward: log_z,
         log_z_backward: log_sum_exp(&z_backward_terms),
-        expected_pairs,
+        worst_row,
     };
     (out, check)
 }
@@ -792,6 +978,15 @@ mod tests {
             let (expected, z) = brute_force(n, m, &emis, model);
             let mut ws = Workspace::default();
             ws.emissions_mut(n, m).copy_from_slice(&emis);
+            // The fast routine must pass its own tests here, not fall back.
+            // With the gap term in every row, each row sums to one.
+            let (_, check) =
+                posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX, f64::INFINITY);
+            assert!(
+                check.is_consistent() && check.worst_row < 1e-4,
+                "case {case}: single precision flagged, row deviation {}",
+                check.worst_row
+            );
             let (sparse, log_z) = posterior(&mut ws, n, m, &model, 0.0, usize::MAX);
             assert!(
                 (log_z - z.ln()).abs() < 1e-4,
@@ -876,7 +1071,13 @@ mod tests {
             let emis: Vec<f32> = (0..n * m).map(|_| 0.1 + 6.0 * rng.next()).collect();
             let (expected, z) = brute_force(n, m, &emis, model);
             let (sparse, check) = posterior_scaled_f64(&emis, n, m, &model, 0.0, usize::MAX);
-            assert!(check.is_consistent(), "case {case}");
+            // A row without the gap term may lack a quarter of the tolerance;
+            // a row with it sums to one.
+            assert!(
+                check.is_consistent() && check.worst_row <= ROW_TOLERANCE / 4.0 + 1e-9,
+                "case {case}: row deviation {}",
+                check.worst_row
+            );
             assert!(
                 (check.log_z_forward - z.ln()).abs() < 1e-9,
                 "case {case}: log Z"
@@ -939,6 +1140,120 @@ mod tests {
         }
     }
 
+    /// The crossed blocks of `crossed_blocks` between five strong diagonal
+    /// cells at each end, which every likely alignment contains.
+    fn anchored_crossed_blocks(block: usize) -> (usize, Vec<f32>) {
+        let anchors = 5;
+        let n = 2 * anchors + 2 * block;
+        let strong = 8.0f32.exp();
+        let mut emis = vec![(-2.75f32).exp(); n * n];
+        for k in 0..anchors {
+            emis[k * n + k] = strong;
+            emis[(n - 1 - k) * n + (n - 1 - k)] = strong;
+        }
+        for k in 0..block {
+            emis[(anchors + k) * n + anchors + block + k] = strong;
+            emis[(anchors + block + k) * n + anchors + k] = strong;
+        }
+        (n, emis)
+    }
+
+    /// The forward pass loses one block and the backward pass the other. The
+    /// two partition functions then agree by symmetry and the anchors keep
+    /// the expected number of pairs high, so only the row test sees the loss.
+    #[test]
+    fn shared_anchors_do_not_hide_a_lost_alternative() {
+        let model = PairModel {
+            d1: 0.012,
+            e1: 0.397,
+            d2: 0.008,
+            e2: 0.899,
+            t_open: 0.2,
+            t_ext: 0.995,
+            t_long: 0.0,
+            t_long_ext: 0.999,
+        };
+        // 32 rows of odds e^8 exceed the single-precision range, 120 rows
+        // the double-precision range.
+        for block in [32usize, 120] {
+            let (n, emis) = anchored_crossed_blocks(block);
+            let expected = log_space_posterior(n, n, &emis, model);
+            let mut ws = Workspace::default();
+            ws.emissions_mut(n, n).copy_from_slice(&emis);
+            let (_, check) =
+                posterior_scaled(&mut ws, n, n, &model, 0.0, usize::MAX, GAP_TERM_BELOW);
+            assert!(
+                !check.is_consistent(),
+                "block {block}: single precision not flagged"
+            );
+            if block == 120 {
+                let (_, check) = posterior_scaled_f64(&emis, n, n, &model, 0.0, usize::MAX);
+                assert!(!check.is_consistent(), "double precision not flagged");
+            }
+            let (sparse, _) = posterior(&mut ws, n, n, &model, 0.0, usize::MAX);
+            let got = dense(&sparse, n, n);
+            let middle = 5 + block / 2;
+            for cell in [middle * n + middle + block, (middle + block) * n + middle] {
+                assert!(
+                    (got[cell] - 0.5).abs() < 0.02,
+                    "block {block}: {}",
+                    got[cell]
+                );
+            }
+            let worst = got
+                .iter()
+                .zip(&expected)
+                .map(|(got, want)| (got - want).abs())
+                .fold(0.0f64, f64::max);
+            assert!(
+                worst < 2e-3,
+                "block {block}: largest posterior error {worst}"
+            );
+        }
+    }
+
+    /// An insertion of 40 residues in the first sequence: its rows are in a
+    /// gap with probability near one, over several blocks of recomputed gap
+    /// rows, and the row test must still see a total of one.
+    #[test]
+    fn long_insertion_keeps_every_row_complete() {
+        let model = PairModel {
+            d1: 0.012,
+            e1: 0.397,
+            d2: 0.008,
+            e2: 0.899,
+            t_open: 0.2,
+            t_ext: 0.995,
+            t_long: 0.0,
+            t_long_ext: 0.999,
+        };
+        let (n, m) = (120usize, 80usize);
+        let mut emis = vec![(-2.75f32).exp(); n * m];
+        for k in 0..40 {
+            emis[k * m + k] = 6.0f32.exp();
+            emis[(80 + k) * m + 40 + k] = 6.0f32.exp();
+        }
+        let expected = log_space_posterior(n, m, &emis, model);
+        let mut ws = Workspace::default();
+        ws.emissions_mut(n, m).copy_from_slice(&emis);
+        let (sparse, check) =
+            posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX, f64::INFINITY);
+        assert!(check.worst_row < 1e-3, "row deviation {}", check.worst_row);
+        let (_, lazy) = posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX, GAP_TERM_BELOW);
+        assert!(lazy.is_consistent(), "row deviation {}", lazy.worst_row);
+        let got = dense(&sparse, n, m);
+        // Residue 60 of the insertion has no partner; its neighbours on both
+        // sides of the insertion are aligned.
+        assert!(got[60 * m..61 * m].iter().sum::<f64>() < 0.05);
+        assert!(got[39 * m + 39] > 0.9 && got[80 * m + 40] > 0.9);
+        let worst = got
+            .iter()
+            .zip(&expected)
+            .map(|(got, want)| (got - want).abs())
+            .fold(0.0f64, f64::max);
+        assert!(worst < 2e-3, "largest posterior error {worst}");
+    }
+
     #[test]
     fn peaked_emissions_match_log_space_reference() {
         let mut rng = Lcg(23);
@@ -969,7 +1284,8 @@ mod tests {
             let expected = log_space_posterior(n, m, &emis, model);
             let mut ws = Workspace::default();
             ws.emissions_mut(n, m).copy_from_slice(&emis);
-            let (sparse, check) = posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX);
+            let (sparse, check) =
+                posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX, GAP_TERM_BELOW);
             assert!(
                 check.is_consistent(),
                 "case {case}: scaled recursion flagged"

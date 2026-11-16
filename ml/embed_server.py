@@ -34,29 +34,37 @@ def main() -> int:
     args = parser.parse_args()
     encoder = ResidueEncoder(device=args.device)
     head = Head.load(args.head, device=args.device)
-    scale, null = head.scale().item(), head.null.item()
     args.socket.unlink(missing_ok=True)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
         server.bind(str(args.socket))
         server.listen(16)
         logger.info("ready on %s", args.socket)
-        while True:
+        stop = False
+        while not stop:
             connection, _ = server.accept()
-            with connection, connection.makefile("rw", encoding="utf-8") as stream:
-                request = stream.readline().rstrip("\n")
-                if request == "quit":
-                    stream.write("ok\n")
-                    break
-                try:
-                    fasta, out = request.split("\t")
-                    vectors = embed_family(encoder, head, read_sequences(Path(fasta)))
-                    write_family(Path(out), vectors, scale, null)
-                    stream.write("ok\n")
-                except (OSError, ValueError, RuntimeError) as err:
-                    logger.exception("request failed: %r", request)
-                    stream.write(f"error {err}\n")
+            # A client that went away (for example killed at a time limit)
+            # must not stop the server: its reply fails, the next one works.
+            try:
+                with connection, connection.makefile("rw", encoding="utf-8") as stream:
+                    request = stream.readline().rstrip("\n")
+                    stop = request == "quit"
+                    stream.write("ok\n" if stop else answer(request, encoder, head))
+            except OSError:
+                logger.exception("connection failed")
     args.socket.unlink(missing_ok=True)
     return 0
+
+
+def answer(request: str, encoder: ResidueEncoder, head: Head) -> str:
+    """Embed the FASTA file of one request and return the reply line."""
+    try:
+        fasta, out = request.split("\t")
+        vectors = embed_family(encoder, head, read_sequences(Path(fasta)))
+        write_family(Path(out), vectors, head.scale().item(), head.null.item())
+    except (OSError, ValueError, RuntimeError) as err:
+        logger.exception("request failed: %r", request)
+        return f"error {err}\n"
+    return "ok\n"
 
 
 if __name__ == "__main__":

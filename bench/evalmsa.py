@@ -203,6 +203,8 @@ def run_family(family: Family, out_root: Path, args: argparse.Namespace) -> dict
         return record
     work.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
+    # An interrupted run leaves this record, so its output is never scored.
+    previous.write_text(json.dumps({**record, "status": "running"}), encoding="utf-8")
     command = args.cmd.format(
         **{"in": shlex.quote(str(family.input_path)), "out": shlex.quote(str(out))},
         threads=args.threads,
@@ -264,14 +266,14 @@ def score_output(family: Family, out_root: Path) -> dict:
     }
     out = out_root / family.key / "out.afa"
     run_json = out.with_name("run.json")
-    if run_json.exists():
-        run = json.loads(run_json.read_text(encoding="utf-8"))
-        row["wall_s"] = run["wall_s"]
-        if run["status"] != "ok":
-            # A run that failed or timed out scores zero, whatever it wrote.
-            row["status"] = run["status"]
-            return row
-    if not out.exists():
+    if not run_json.exists() or not out.exists():
+        return row
+    run = json.loads(run_json.read_text(encoding="utf-8"))
+    row["wall_s"] = run["wall_s"]
+    if run["status"] != "ok":
+        # A run that failed, timed out or was interrupted scores zero,
+        # whatever it wrote.
+        row["status"] = run["status"]
         return row
     try:
         test = {name: seq.upper() for name, seq in msascore.read_fasta(out).items()}

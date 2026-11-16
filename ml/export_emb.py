@@ -120,7 +120,7 @@ def write_family(
     path: Path, vectors: list[np.ndarray], scale: float, null: float
 ) -> None:
     """Write the embeddings of one family; the file appears only when complete."""
-    partial = path.with_suffix(".partial")
+    partial = path.with_name(path.name + ".partial")
     with partial.open("wb") as handle:
         handle.write(MAGIC)
         handle.write(

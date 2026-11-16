@@ -21,15 +21,20 @@ HEAD="$ROOT/data/train/models/head-v2-drop"
 # A Unix socket path is limited to 107 bytes, so it lives in the runtime directory.
 SOCKET="${SOCKET:-${XDG_RUNTIME_DIR:-/tmp}/supalign-embed.sock}"
 BUILT="$ROOT/supalign/target/release/supalign"
-BIN_SHA="$(sha256sum "$BUILT" | cut -d" " -f1)"
-# The timed copy carries the hash of its content in its name, so a rebuild
-# never replaces a binary that another run is executing.
+# Copy first and hash the copy, so the recorded hash is that of the timed
+# file even when the build changes meanwhile. The name holds the hash, so a
+# rebuild never replaces a binary that another run is executing.
+mkdir -p "$TIMING_DIR/bin"
+STAGED="$(mktemp "$TIMING_DIR/bin/staged.XXXXXX")"
+cp "$BUILT" "$STAGED"
+BIN_SHA="$(sha256sum "$STAGED" | cut -d" " -f1)"
 BIN="$TIMING_DIR/bin/supalign-${BIN_SHA:0:16}"
+chmod +x "$STAGED"
+mv "$STAGED" "$BIN"
 export TIMING_DIR
 
 mkdir -p "$TIMING_DIR/bin" "$TIMING_DIR/models" "$TIMING_DIR/runs" "$ROOT/work/logs"
 [[ -d "$TIMING_DIR/paper940" ]] || cp -r "$ROOT/data/bench/paper940" "$TIMING_DIR/"
-[[ -x "$BIN" ]] || { cp "$BUILT" "$BIN.partial" && mv "$BIN.partial" "$BIN"; }
 for model in student-esm35.sesp student-esm35.sesp.params teacher-esm650.sesp; do
     [[ -f "$TIMING_DIR/models/$model" ]] || cp "$ROOT/data/models/$model" "$TIMING_DIR/models/"
 done
@@ -41,6 +46,9 @@ done
     "$ENV_BIN/famsa" 2>&1 | grep -i -m1 version || true
     "$ENV_BIN/kalign" --version 2>&1 | head -1
     "$ENV_BIN/clustalo" --version
+    # Model files of the timed runs, and the head that the GPU server loads.
+    (cd "$TIMING_DIR/models" && sha256sum -- *)
+    (cd "$HEAD" && sha256sum -- *)
 } > "$ROOT/results/2026-11-15_cohort-evaluation/provenance.txt"
 
 timed() {  # LABEL COMMAND [DATASETS]

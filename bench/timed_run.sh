@@ -16,9 +16,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 py="$root/.pixi/envs/default/bin/python"
 : "${TIMING_DIR:?set TIMING_DIR to a RAM-disk directory that holds paper940/}"
 export SUPALIGN_COHORT="$TIMING_DIR/paper940" SUPALIGN_RUNS="$TIMING_DIR/runs"
+# The runner's messages go to a file first: a failure of the runner must stop
+# this script, and a pipe into grep would hide its exit status.
+messages="$(mktemp)"
+trap 'rm -f "$messages"' EXIT
 "$py" "$root/bench/evalmsa.py" run --tool "$label" --cmd "$cmd" --threads 8 --jobs 1 \
-    --cores "${CORES:-8-15}" --datasets "$datasets" --split all --rerun 2>&1 \
-    | grep -E "families,|failed:" || true
+    --cores "${CORES:-8-15}" --datasets "$datasets" --split all --rerun > "$messages" 2>&1
+grep -E "families,|failed:" "$messages" || true
 for split in all dev test; do
     echo "== $label, split $split"
     "$py" "$root/bench/evalmsa.py" score --tool "$label" --datasets "$datasets" --split "$split"

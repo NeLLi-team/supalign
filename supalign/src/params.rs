@@ -163,6 +163,29 @@ impl Params {
         if self.core_pick > 2 || self.dist_kind > 1 {
             return Err("core_pick must be 0, 1 or 2 and dist_kind 0 or 1".to_string());
         }
+        // A value can be finite as typed and infinite in single precision.
+        let stored = [
+            ("temp", self.temp),
+            ("direct", self.direct),
+            ("factor_cutoff", self.factor_cutoff),
+            ("weight_floor", self.weight_floor),
+            ("min_support", self.min_support),
+            ("emb_gain", self.emb_gain),
+            ("emb_shift", self.emb_shift),
+            ("sub_mix", self.sub_mix),
+        ];
+        for (name, value) in stored {
+            if !value.is_finite() {
+                return Err(format!("{name} is out of range"));
+            }
+        }
+        // The direct term keeps every consistency denominator positive.
+        if self.direct <= 0.0 {
+            return Err(format!("direct must be positive, got {}", self.direct));
+        }
+        if !(0.0..1.0).contains(&self.factor_cutoff) || self.min_support < 0.0 {
+            return Err("factor_cutoff must be in [0, 1) and min_support not negative".to_string());
+        }
         Ok(())
     }
 
@@ -242,5 +265,12 @@ mod tests {
         let mut params = Params::default();
         params.apply_file("# comment\nd1=0.6\n").unwrap();
         assert!(params.validate().is_err());
+        // Values that would make a consistency denominator zero, or that
+        // are infinite once stored in single precision.
+        for bad in ["direct=-1", "direct=0", "emb_gain=1e100", "factor_cutoff=1"] {
+            let mut params = Params::default();
+            params.set(bad).unwrap();
+            assert!(params.validate().is_err(), "{bad} accepted");
+        }
     }
 }

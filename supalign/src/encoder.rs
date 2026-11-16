@@ -366,15 +366,25 @@ impl Encoder {
         // SAFETY: reads the initialised `f32` buffer as bytes.
         let bytes =
             unsafe { std::slice::from_raw_parts(floats.as_ptr().cast::<u8>(), 4 * floats.len()) };
+        // The temporary file carries the process id and must not exist yet,
+        // so neither the input nor any other file can be overwritten by it.
         let mut partial = path.as_os_str().to_owned();
-        partial.push(".partial");
+        partial.push(format!(".{}.partial", std::process::id()));
         let partial = std::path::PathBuf::from(partial);
-        let mut file = io::BufWriter::new(fs::File::create(&partial)?);
-        file.write_all(&header)?;
-        file.write_all(bytes)?;
-        file.flush()?;
-        drop(file);
-        fs::rename(&partial, path)
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&partial)?;
+        let mut file = io::BufWriter::new(file);
+        let written = file
+            .write_all(&header)
+            .and_then(|()| file.write_all(bytes))
+            .and_then(|()| file.flush())
+            .and_then(|()| fs::rename(&partial, path));
+        if written.is_err() {
+            let _ = fs::remove_file(&partial);
+        }
+        written
     }
 
     /// The packed weights of a linear layer.

@@ -285,7 +285,7 @@ fn relax_pair(
                         full_weight
                     };
                     let value = total / denominator;
-                    if value >= settings.cutoff {
+                    if denominator > 0.0 && value >= settings.cutoff {
                         out.push(j, value.min(1.0));
                     }
                 }
