@@ -1,7 +1,7 @@
 # Handoff: MSA - supalign 0.1.1, correction of an input-order artifact
 **Date:** 2026-11-16
 **Branch:** main
-**HEAD:** 82f46ac
+**HEAD:** a7f8571
 
 ## Context & Status
 
@@ -62,7 +62,13 @@ removal", "Fourth round of timed runs").
   sequences; farthest-first, most-central and centrality-spread cores
   without a model; representatives as the core with embeddings; half
   precision and another attention implementation for the GPU teacher (no
-  gain: half precision was already in use).
+  gain: half precision was already in use); a second placement pass through
+  the nearest sequences of the whole input (QuanTest2 dev SP 0.800 against
+  0.802, prototype removed).
+- **Hard limit:** the teacher's forward pass alone takes 287 s for QuanTest2
+  and 28 s for BAliBASE on the GPU (about 90,000 residues per second), so
+  the most accurate mode cannot also be faster than FAMSA or Kalign
+  (`tasks/METHODS.md`, "Fifth round").
 
 ### File Map
 | File | Change | Notes |
