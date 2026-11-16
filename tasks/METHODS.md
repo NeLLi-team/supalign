@@ -811,7 +811,11 @@ in front of an authenticated Caddy origin on loopback).
   `cloudflared tunnel --config ~/.cloudflared/supalign-nelli.yml route dns
   --overwrite-dns <id> supalign.newlineages.com`. The record that was
   overwritten was the wrong one created a minute before; the hostname had no
-  record earlier.
+  record earlier. On Chef's instruction the house document was corrected the
+  same day (controlcenter commit `e3a54ac`): its DNS step now passes the
+  site's configuration and the tunnel id and has the reader compare the
+  printed tunnel id, and it states that every site, download and transfer
+  sites included, gets its own named tunnel.
 - Checks over public HTTPS (`hosting/verify-login.sh`): 401 without login
   and with a wrong password, 200 with the login, on four paths. During the
   first 90 seconds after the repair some requests still got 404 from the old
