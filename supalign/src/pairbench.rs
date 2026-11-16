@@ -105,7 +105,7 @@ pub fn run(
         row_cap: usize::MAX,
         ..params.clone()
     };
-    let scorer = Scorer::new(&codes, &dense, embeddings);
+    let scorer = Scorer::new(&codes, &dense, embeddings, false);
     let merge = MergeSettings {
         min_support: params.min_support,
     };

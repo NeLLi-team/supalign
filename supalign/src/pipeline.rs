@@ -85,9 +85,10 @@ pub fn align(
     }
     let codes: Vec<Vec<u8>> = residues.iter().map(|r| encode(r)).collect();
     let lens: Vec<usize> = codes.iter().map(Vec::len).collect();
-    let scorer = Scorer::new(&codes, params, embeddings);
+    let large = n > params.whole_max;
+    let scorer = Scorer::new(&codes, params, embeddings, large);
     let clock = Instant::now();
-    let group = if n <= params.core_max {
+    let group = if !large {
         let ids: Vec<usize> = (0..n).collect();
         align_core(&scorer, &ids, params.absent_vote, &clock).group
     } else {
@@ -123,11 +124,18 @@ pub struct Scorer<'a> {
 }
 
 impl<'a> Scorer<'a> {
+    /// `large` selects the flank settings of the core-and-add mode.
     pub fn new(
         codes: &'a [Vec<u8>],
         params: &'a Params,
         embeddings: Option<&'a Embeddings>,
+        large: bool,
     ) -> Self {
+        let (t_ext, t_long) = if large {
+            (params.large_t_ext, params.large_t_long)
+        } else {
+            (params.t_ext, params.t_long)
+        };
         let sub_temp = if embeddings.is_some() {
             1.0 / params.sub_mix.max(1e-6)
         } else {
@@ -145,8 +153,8 @@ impl<'a> Scorer<'a> {
                 d2: params.d2,
                 e2: params.e2,
                 t_open: params.t_open,
-                t_ext: params.t_ext,
-                t_long: params.t_long,
+                t_ext,
+                t_long,
                 t_long_ext: params.t_long_ext,
             },
         }
@@ -285,7 +293,7 @@ fn align_core(scorer: &Scorer, ids: &[usize], absent_vote: f32, clock: &Instant)
     }
 }
 
-/// Core-and-add pipeline for more than `core_max` sequences.
+/// Core-and-add pipeline for more than `whole_max` sequences.
 fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
     let params = scorer.params;
     let n = lens.len();
@@ -668,6 +676,7 @@ mod tests {
         records.push(record("fragment", &base[20..50]));
         for core_max in [1000, 5] {
             let params = Params {
+                whole_max: core_max,
                 core_max,
                 add_hubs: 4,
                 dist_kind: 0,

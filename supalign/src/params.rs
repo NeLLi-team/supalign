@@ -33,9 +33,15 @@ pub struct Params {
     pub refine: usize,
     /// Minimum column support for a match in the progressive stage.
     pub min_support: f32,
-    /// Largest input that is aligned with all pairs; larger inputs use a core
-    /// of this many sequences and add the rest.
+    /// Largest input that is aligned as a whole, with all pairs. A larger
+    /// input is aligned as a core plus added sequences.
+    pub whole_max: usize,
+    /// Number of core sequences of a larger input.
     pub core_max: usize,
+    /// Flank settings (`t_ext`, `t_long`) for a larger input, whose sequences
+    /// are more often full-length proteins with unaligned ends.
+    pub large_t_ext: f32,
+    pub large_t_long: f32,
     /// Core selection: 0 = evenly spaced in input order, 1 = farthest-first,
     /// 2 = farthest-first with embeddings and evenly spaced without.
     pub core_pick: usize,
@@ -68,8 +74,8 @@ impl Default for Params {
             d2: 0.008,
             e2: 0.899,
             t_open: 0.2,
-            t_ext: 0.995,
-            t_long: 0.0,
+            t_ext: 0.9,
+            t_long: 0.01,
             t_long_ext: 0.999,
             cutoff: 0.01,
             row_cap: 10,
@@ -81,9 +87,12 @@ impl Default for Params {
             dist_kind: 1,
             refine: 0,
             min_support: 0.0,
-            core_max: 64,
+            whole_max: 150,
+            core_max: 24,
+            large_t_ext: 0.995,
+            large_t_long: 0.0,
             core_pick: 2,
-            add_hubs: 24,
+            add_hubs: 16,
             abstain: true,
             absent_vote: 1.0,
             core_absent_vote: 0.0,
@@ -107,11 +116,20 @@ impl Params {
         self.d2 = 0.0075779;
         self.e2 = 0.995;
         self.sub_mix = 0.51004;
+        // Chosen on the dev split with teacher embeddings: cheap flanks for
+        // every input, whole-input alignment up to 64 sequences, then a core
+        // of 64 chosen farthest-first and 24 core sequences per added one.
+        self.t_ext = 0.995;
+        self.t_long = 0.0;
+        self.whole_max = 64;
+        self.core_max = 64;
+        self.add_hubs = 24;
     }
 
     /// Trade accuracy on families of more than 24 sequences for speed: a
     /// smaller core and fewer core sequences per added sequence.
     pub fn use_fast_preset(&mut self) {
+        self.whole_max = 24;
         self.core_max = 24;
         self.add_hubs = 6;
     }
@@ -138,13 +156,20 @@ impl Params {
         if !(self.t_open >= 1e-6 && self.t_open <= 1.0) {
             return Err(format!("t_open must be in [1e-6, 1], got {}", self.t_open));
         }
-        for (name, value) in [("t_ext", self.t_ext), ("t_long_ext", self.t_long_ext)] {
+        let extensions = [
+            ("t_ext", self.t_ext),
+            ("t_long_ext", self.t_long_ext),
+            ("large_t_ext", self.large_t_ext),
+        ];
+        for (name, value) in extensions {
             if !(value > 0.0 && value <= 1.0) {
                 return Err(format!("{name} must be in (0, 1], got {value}"));
             }
         }
-        if !(0.0..=1.0).contains(&self.t_long) {
-            return Err(format!("t_long must be in [0, 1], got {}", self.t_long));
+        for (name, value) in [("t_long", self.t_long), ("large_t_long", self.large_t_long)] {
+            if !(0.0..=1.0).contains(&value) {
+                return Err(format!("{name} must be in [0, 1], got {value}"));
+            }
         }
         if !(self.temp >= 0.25 && (0.0..=4.0).contains(&self.sub_mix)) {
             return Err("temp must be at least 0.25 and sub_mix in [0, 4]".to_string());
@@ -155,8 +180,11 @@ impl Params {
                 self.cutoff
             ));
         }
-        if self.core_max < 2 || self.add_hubs < 1 || self.row_cap < 1 {
-            return Err("core_max must be at least 2; add_hubs and row_cap at least 1".to_string());
+        if self.whole_max < 2 || self.core_max < 2 || self.add_hubs < 1 || self.row_cap < 1 {
+            return Err(
+                "whole_max and core_max must be at least 2; add_hubs and row_cap at least 1"
+                    .to_string(),
+            );
         }
         for value in [self.absent_vote, self.core_absent_vote] {
             if !(0.0..=1.0).contains(&value) {
@@ -234,7 +262,10 @@ impl Params {
             "dist_kind" => self.dist_kind = number as usize,
             "refine" => self.refine = number as usize,
             "min_support" => self.min_support = number as f32,
+            "whole_max" => self.whole_max = number as usize,
             "core_max" => self.core_max = number as usize,
+            "large_t_ext" => self.large_t_ext = number as f32,
+            "large_t_long" => self.large_t_long = number as f32,
             "core_pick" => self.core_pick = number as usize,
             "add_hubs" => self.add_hubs = number as usize,
             "abstain" => self.abstain = number != 0.0,
