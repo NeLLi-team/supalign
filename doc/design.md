@@ -13,8 +13,16 @@ residue `i` of one sequence with residue `j` of another is
     logit(i, j) = gain * (scale * dot(v_i, v_j) - null) + shift
                   + sub_mix * BLOSUM62(a_i, a_j) * ln(2) / 2
 
-and the emission odds of the pair model are `exp(logit)`. Without a model,
-only the BLOSUM62 term is used (`2^(score / (2 * temp))`).
+and the emission odds of the pair model are `exp(logit)`.
+
+Without a model, the odds come from substitution matrices. Every pair of a
+core alignment is scored by two pair models that differ only in their odds:
+BLOSUM62 (`2^(score / (2 * temp))`) and Gonnet PAM 250
+(`10^(score / (10 * gonnet_temp))`, with `gonnet_temp` 0.8). The two posterior
+matrices are combined entry by entry as their root mean square,
+`sqrt((P1^2 + P2^2) / 2)`, the rule that MSAProbs uses for its two models.
+Pairs of an added sequence (section 5) and the `--fast` preset use the
+BLOSUM62 model alone.
 
 Two encoders produce the vectors:
 
@@ -138,3 +146,7 @@ Evidence for each item is on the dev split, in `work/runs/` (see
 | A 2.4M-parameter convolutional student | Pair F1 0.52, the level of BLOSUM62 (0.51) |
 | ESM-2 8M as the student | Validation top-1 0.49 against 0.59 for ESM-2 35M |
 | Even spacing of core sequences, with embeddings | QuanTest2 SP 0.854 against 0.880 for farthest-first |
+| A second BLOSUM62 pair model at another temperature (0.6 to 1.3), no model | No gain: BAliBASE SP 0.884 to 0.887 against 0.886, HOMSTRAD SP 0.836 to 0.851 against 0.848 |
+| Pair posteriors raised to the power 0.8 or 0.6 before consistency, no model | No gain: BAliBASE SP 0.887 and 0.888 against 0.886, TC 0.637 and 0.633 against 0.632 |
+| The Gonnet second model also for added sequences of large families | QuanTest2 SP 0.807 against 0.804 with the second model in the core only, for 58% more time |
+| The Gonnet second model in `--fast` | BAliBASE SP 0.877 against 0.872 but TC 0.575 against 0.579, for 41% more time |

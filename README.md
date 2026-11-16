@@ -5,7 +5,7 @@ a learned encoder trained on structural alignments and feeds those scores into
 a posterior-consistency pipeline. One Rust binary runs the encoder, computes
 pair posteriors and builds the alignment, all on CPU. For large inputs the
 teacher encoder can run on a GPU server instead. Without a model, the same
-pipeline uses BLOSUM62.
+pipeline uses the BLOSUM62 and Gonnet substitution matrices.
 
 ## Results
 
@@ -197,7 +197,7 @@ read automatically.
 ```bash
 # substitution-matrix scores only: no model, fastest
 supalign in.fasta out.afa --threads 8
-supalign in.fasta out.afa --threads 8 --fast          # smaller core for large families
+supalign in.fasta out.afa --threads 8 --fast          # one matrix, smaller core for large families
 
 # distilled student on CPU
 supalign in.fasta out.afa --threads 8 --model data/models/student-esm35.sesp
@@ -212,6 +212,7 @@ supalign in.fasta out.afa --threads 8 --embed-server /tmp/supalign.sock
 
 `supalign embed in.fasta in.semb --model <model>` writes the residue vectors
 of a model to a file, and `--emb in.semb` aligns with such a file.
+`supalign --version` prints the version (0.1.0).
 
 The output is aligned FASTA with the input headers, in input order. Every
 setting can be changed with `--set name=value` (`supalign/src/params.rs`

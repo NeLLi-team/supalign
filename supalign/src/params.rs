@@ -5,6 +5,11 @@
 pub struct Params {
     /// Temperature of the substitution odds: `2^(score / (2 * temp))`.
     pub temp: f32,
+    /// Temperature of a second pair model on the Gonnet PAM 250 matrix. It is
+    /// used without embeddings for the pairs of a core alignment: the
+    /// posteriors of both models are combined by their root mean square.
+    /// 0 = off.
+    pub gonnet_temp: f32,
     pub d1: f32,
     pub e1: f32,
     pub d2: f32,
@@ -69,6 +74,7 @@ impl Default for Params {
     fn default() -> Self {
         Self {
             temp: 1.0,
+            gonnet_temp: 0.8,
             d1: 0.012,
             e1: 0.397,
             d2: 0.008,
@@ -129,6 +135,7 @@ impl Params {
     /// Trade accuracy on families of more than 24 sequences for speed: a
     /// smaller core and fewer core sequences per added sequence.
     pub fn use_fast_preset(&mut self) {
+        self.gonnet_temp = 0.0;
         self.whole_max = 24;
         self.core_max = 24;
         self.add_hubs = 6;
@@ -173,6 +180,9 @@ impl Params {
         }
         if !(self.temp >= 0.25 && (0.0..=4.0).contains(&self.sub_mix)) {
             return Err("temp must be at least 0.25 and sub_mix in [0, 4]".to_string());
+        }
+        if self.gonnet_temp != 0.0 && !(self.gonnet_temp >= 0.25 && self.gonnet_temp.is_finite()) {
+            return Err("gonnet_temp must be 0 (off) or at least 0.25".to_string());
         }
         if !(self.cutoff > 0.0 && self.cutoff < 1.0) {
             return Err(format!(
@@ -244,6 +254,7 @@ impl Params {
         }
         match name {
             "temp" => self.temp = number as f32,
+            "gonnet_temp" => self.gonnet_temp = number as f32,
             "d1" => self.d1 = number as f32,
             "e1" => self.e1 = number as f32,
             "d2" => self.d2 = number as f32,

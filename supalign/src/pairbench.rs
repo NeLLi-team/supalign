@@ -115,7 +115,7 @@ pub fn run(
         .map_init(Workspace::default, |ws, (index, reference)| {
             let (x, y) = (2 * index, 2 * index + 1);
             let (len_x, len_y) = (codes[x].len(), codes[y].len());
-            let post = scorer.posterior(ws, x, y);
+            let post = scorer.posterior(ws, x, y, true);
             let mut dense_post = vec![0.0f32; len_x * len_y];
             let mut row_sum = vec![0.0f64; len_x];
             let mut col_sum = vec![0.0f64; len_y];

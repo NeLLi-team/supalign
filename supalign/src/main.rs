@@ -15,7 +15,8 @@ const USAGE: &str = "usage:
            [--fast] [--params file] [--set name=value]...
   supalign embed <in.fasta> <out.semb> --model enc.sesm [--threads N]
   supalign pack <enc.sesm> <enc.sesp>     (packed model file: loads instantly)
-  supalign pairbench <pairs.fasta> <pairs.ref.tsv> [--threads N] [--emb file.semb] [--set ...]";
+  supalign pairbench <pairs.fasta> <pairs.ref.tsv> [--threads N] [--emb file.semb] [--set ...]
+  supalign --version";
 
 fn main() -> ExitCode {
     match run() {
@@ -61,6 +62,10 @@ fn run() -> Result<(), String> {
             "--set" => overrides.push(args.next().ok_or("--set needs name=value")?),
             "-h" | "--help" => {
                 println!("{USAGE}");
+                return Ok(());
+            }
+            "-V" | "--version" => {
+                println!("supalign {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             _ => positional.push(arg),

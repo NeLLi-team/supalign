@@ -13,7 +13,7 @@ use crate::pairhmm::{posterior, PairModel, Workspace};
 use crate::params::Params;
 use crate::progressive::{align_to_columns, progressive, refine, render, Group, MergeSettings};
 use crate::sparse::SparseMat;
-use crate::subst::{blosum62_odds, encode, NSYM};
+use crate::subst::{blosum62_odds, encode, gonnet250_odds, NSYM};
 use crate::tree::upgma;
 use rayon::prelude::*;
 use std::time::Instant;
@@ -119,6 +119,8 @@ pub struct Scorer<'a> {
     params: &'a Params,
     embeddings: Option<&'a Embeddings>,
     odds: [[f32; NSYM]; NSYM],
+    /// Odds of the second pair model, see `Params::gonnet_temp`.
+    odds2: Option<[[f32; NSYM]; NSYM]>,
     mix_substitution: bool,
     model: PairModel,
 }
@@ -146,6 +148,8 @@ impl<'a> Scorer<'a> {
             params,
             embeddings,
             odds: blosum62_odds(sub_temp),
+            odds2: (embeddings.is_none() && params.gonnet_temp > 0.0)
+                .then(|| gonnet250_odds(params.gonnet_temp)),
             mix_substitution: embeddings.is_none() || params.sub_mix > 0.0,
             model: PairModel {
                 d1: params.d1,
@@ -160,8 +164,30 @@ impl<'a> Scorer<'a> {
         }
     }
 
-    /// Posterior matrix of the pair `(x, y)`; rows are residues of `x`.
-    pub fn posterior(&self, ws: &mut Workspace, x: usize, y: usize) -> SparseMat {
+    /// Posterior matrix of the pair `(x, y)`; rows are residues of `x`. With
+    /// `both_models` and a second pair model, the root mean square of the
+    /// posteriors of both models.
+    pub fn posterior(
+        &self,
+        ws: &mut Workspace,
+        x: usize,
+        y: usize,
+        both_models: bool,
+    ) -> SparseMat {
+        let (lx, ly) = (self.codes[x].len(), self.codes[y].len());
+        let (cutoff, row_cap) = (self.params.cutoff, self.params.row_cap);
+        self.fill_emissions(ws, x, y, &self.odds);
+        let first = posterior(ws, lx, ly, &self.model, cutoff, row_cap).0;
+        let Some(odds2) = self.odds2.as_ref().filter(|_| both_models) else {
+            return first;
+        };
+        self.fill_emissions(ws, x, y, odds2);
+        let second = posterior(ws, lx, ly, &self.model, cutoff, row_cap).0;
+        SparseMat::root_mean_square(&first, &second, cutoff, row_cap)
+    }
+
+    /// Fill the emission odds of the pair `(x, y)` into the workspace.
+    fn fill_emissions(&self, ws: &mut Workspace, x: usize, y: usize, odds: &[[f32; NSYM]; NSYM]) {
         let (sx, sy) = (&self.codes[x], &self.codes[y]);
         let (lx, ly) = (sx.len(), sy.len());
         let emis = ws.emissions_mut(lx, ly);
@@ -180,7 +206,7 @@ impl<'a> Scorer<'a> {
             profile.resize(NSYM * ly, 0.0);
             for (a, row) in profile.chunks_exact_mut(ly).enumerate() {
                 for (slot, &b) in row.iter_mut().zip(sy.iter()) {
-                    *slot = self.odds[a][b as usize];
+                    *slot = odds[a][b as usize];
                 }
             }
             let emis = ws.emissions_mut(lx, ly);
@@ -190,15 +216,6 @@ impl<'a> Scorer<'a> {
             }
             ws.profile = profile;
         }
-        posterior(
-            ws,
-            lx,
-            ly,
-            &self.model,
-            self.params.cutoff,
-            self.params.row_cap,
-        )
-        .0
     }
 
     /// A unit vector that summarises sequence `x`, for cheap similarity search:
@@ -252,7 +269,7 @@ fn align_core(scorer: &Scorer, ids: &[usize], absent_vote: f32, clock: &Instant)
     let upper: Vec<SparseMat> = pair_list(n)
         .par_iter()
         .map_init(Workspace::default, |ws, &(a, b)| {
-            scorer.posterior(ws, ids[a], ids[b])
+            scorer.posterior(ws, ids[a], ids[b], true)
         })
         .collect();
     let mut table = PairTable::from_upper(n, upper);
@@ -323,7 +340,7 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
             let hubs = nearest(&summaries[s], &summaries, &core_ids, params.add_hubs);
             let direct: Vec<SparseMat> = hubs
                 .iter()
-                .map(|&h| scorer.posterior(ws, s, core_ids[h]))
+                .map(|&h| scorer.posterior(ws, s, core_ids[h], false))
                 .collect();
             let relaxed = relax_to_hubs(&direct, &hubs, &core, params, lens[s]);
             // Only core columns that receive support enter the dynamic
@@ -711,6 +728,39 @@ mod tests {
                 "fragment, core_max {core_max}"
             );
         }
+    }
+
+    #[test]
+    fn second_pair_model_applies_only_when_requested() {
+        let codes = vec![
+            encode(b"MKVLAAGIVGLSLLTGCSSNAKIDQLSSDVQTLNAKVDQ"),
+            encode(b"MRILSAGLVALSMLSGCASDARIEELTSEIQSMNTRLEQ"),
+        ];
+        let entries = |params: &Params, both_models: bool| {
+            let scorer = Scorer::new(&codes, params, None, false);
+            let matrix = scorer.posterior(&mut Workspace::default(), 0, 1, both_models);
+            (0..codes[0].len())
+                .map(|i| {
+                    let (cols, vals) = matrix.row(i);
+                    (cols.to_vec(), vals.to_vec())
+                })
+                .collect::<Vec<_>>()
+        };
+        let with_second = Params::default();
+        assert!(with_second.gonnet_temp > 0.0);
+        let without = Params {
+            gonnet_temp: 0.0,
+            ..Params::default()
+        };
+        // Pairs of added sequences use the first model alone.
+        assert_eq!(entries(&with_second, false), entries(&without, false));
+        assert_eq!(entries(&without, true), entries(&without, false));
+        // Core pairs combine both models.
+        assert_ne!(entries(&with_second, true), entries(&without, true));
+        // The fast preset turns the second model off.
+        let mut fast = Params::default();
+        fast.use_fast_preset();
+        assert_eq!(entries(&fast, true), entries(&without, true));
     }
 
     #[test]
