@@ -1,6 +1,7 @@
 //! Residue embeddings from a learned encoder, and emission odds from them.
 
 use crate::kernels;
+use rayon::prelude::*;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -23,8 +24,14 @@ const MAGIC: &[u8; 8] = b"SEMB\x01\0\0\0";
 impl Embeddings {
     /// Wrap residue vectors (one row-major `length x dim` matrix per sequence).
     pub fn new(dim: usize, scale: f32, null: f32, vectors: Vec<Vec<f32>>) -> Self {
-        let transposed: Vec<Vec<f32>> = vectors.iter().map(|v| transpose(v, dim)).collect();
-        Self { dim, scale, null, vectors, transposed }
+        let transposed: Vec<Vec<f32>> = vectors.par_iter().map(|v| transpose(v, dim)).collect();
+        Self {
+            dim,
+            scale,
+            null,
+            vectors,
+            transposed,
+        }
     }
 
     /// The embeddings of the sequences `indices`, in that order.
@@ -54,7 +61,10 @@ impl Embeddings {
     pub fn read(path: &Path) -> io::Result<Self> {
         let bytes = fs::read(path)?;
         let bad = |what: &str| {
-            io::Error::new(io::ErrorKind::InvalidData, format!("{}: {what}", path.display()))
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {what}", path.display()),
+            )
         };
         if bytes.len() < 24 || &bytes[..8] != MAGIC {
             return Err(bad("not an embedding file"));
@@ -66,8 +76,10 @@ impl Embeddings {
         if dim == 0 || !scale.is_finite() || !null.is_finite() {
             return Err(bad("invalid dimension or scale in the header"));
         }
+        // Find the byte range of every sequence first, then decode in parallel:
+        // a family of 1,000 sequences holds tens of millions of values.
         let mut at = 24;
-        let mut vectors: Vec<Vec<f32>> = Vec::with_capacity(n_seq);
+        let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(n_seq.min(1 << 20));
         for _ in 0..n_seq {
             if at + 4 > bytes.len() {
                 return Err(bad("truncated"));
@@ -79,17 +91,21 @@ impl Embeddings {
                 .and_then(|size| size.checked_add(at))
                 .filter(|&end| end <= bytes.len())
                 .ok_or_else(|| bad("truncated"))?;
-            vectors.push(
-                bytes[at..end]
-                    .chunks_exact(2)
-                    .map(|pair| half_to_f32(u16::from_le_bytes([pair[0], pair[1]])))
-                    .collect(),
-            );
+            ranges.push((at, end));
             at = end;
         }
         if at != bytes.len() {
             return Err(bad("extra bytes after the last sequence"));
         }
+        let vectors: Vec<Vec<f32>> = ranges
+            .par_iter()
+            .map(|&(start, end)| {
+                bytes[start..end]
+                    .chunks_exact(2)
+                    .map(|pair| half_to_f32(u16::from_le_bytes([pair[0], pair[1]])))
+                    .collect()
+            })
+            .collect();
         Ok(Self::new(dim, scale, null, vectors))
     }
 
@@ -202,7 +218,10 @@ mod tests {
     fn half_round_trip_is_close() {
         for &value in &[0.0f32, 1.0, -1.0, 0.333, -0.0721, 0.999_9, 1e-3] {
             let back = half_to_f32(f32_to_half(value));
-            assert!((back - value).abs() <= 6e-4 * value.abs().max(0.1), "{value} -> {back}");
+            assert!(
+                (back - value).abs() <= 6e-4 * value.abs().max(0.1),
+                "{value} -> {back}"
+            );
         }
     }
 

@@ -223,8 +223,20 @@ fn posterior_scaled(
             &start_y[1..m + 1],
         );
         // Vertical gaps: X(i,j) = d M(i-1,j) + e X(i-1,j).
-        kernels::lin2(&mut x1c[1..m + 1], d1 * inv, &pm[1..m + 1], e1 * inv, &x1p[1..m + 1]);
-        kernels::lin2(&mut x2c[1..m + 1], d2 * inv, &pm[1..m + 1], e2 * inv, &x2p[1..m + 1]);
+        kernels::lin2(
+            &mut x1c[1..m + 1],
+            d1 * inv,
+            &pm[1..m + 1],
+            e1 * inv,
+            &x1p[1..m + 1],
+        );
+        kernels::lin2(
+            &mut x2c[1..m + 1],
+            d2 * inv,
+            &pm[1..m + 1],
+            e2 * inv,
+            &x2p[1..m + 1],
+        );
         // Horizontal gaps: Y(i,j) = d M(i,j-1) + e Y(i,j-1).
         kernels::scan_forward(&cm[..m], d1, e1, &mut y1[1..m + 1]);
         kernels::scan_forward(&cm[..m], d2, e2, &mut y2[1..m + 1]);
@@ -233,7 +245,8 @@ fn posterior_scaled(
 
         let z_row = kernels::dot(&cm[1..m + 1], &end_y[1..m + 1]);
         if z_row > 0.0 {
-            ws.log_z_terms.push((z_row as f64 * tw_x[n - i] as f64).ln() + ws.log_s[i]);
+            ws.log_z_terms
+                .push((z_row as f64 * tw_x[n - i] as f64).ln() + ws.log_s[i]);
         }
         let mut c = kernels::sum3(&cm[1..m + 1], &x1c[1..m + 1], &x2c[1..m + 1]);
         if c.is_nan() || c <= TINY {
@@ -254,7 +267,9 @@ fn posterior_scaled(
     // ---- backward, emitting posterior rows from the last to the first ----
     // Reuse the forward row buffers: bm/nm live in g1c/g1p, next-row gaps in x1p/x2p.
     let (bm, nm, nx1, nx2) = (g1c, g1p, x1p, x2p);
-    for buffer in [&mut *bm, &mut *nm, &mut *nx1, &mut *nx2, &mut *we, &mut *y1, &mut *y2] {
+    for buffer in [
+        &mut *bm, &mut *nm, &mut *nx1, &mut *nx2, &mut *we, &mut *y1, &mut *y2,
+    ] {
         buffer.iter_mut().for_each(|v| *v = 0.0);
     }
     ws.tmp_col.clear();
@@ -268,12 +283,29 @@ fn posterior_scaled(
     for i in (1..=n).rev() {
         // we[j] = e(i+1,j) * B_M(i+1,j) / scale: the diagonal continuation.
         if i < n {
-            kernels::mul_scaled(&mut we[1..m + 1], &ws.emis[i * m..(i + 1) * m], &nm[1..m + 1], inv);
+            kernels::mul_scaled(
+                &mut we[1..m + 1],
+                &ws.emis[i * m..(i + 1) * m],
+                &nm[1..m + 1],
+                inv,
+            );
         }
         let end_i = (tw_x[n - i] as f64 * (-log_r).exp()) as f32;
         // B_X(i,j) = a we[j+1] + e B_X(i+1,j).
-        kernels::lin2(&mut bx1[1..m + 1], a_1m, &we[2..m + 2], e1 * inv, &nx1[1..m + 1]);
-        kernels::lin2(&mut bx2[1..m + 1], a_2m, &we[2..m + 2], e2 * inv, &nx2[1..m + 1]);
+        kernels::lin2(
+            &mut bx1[1..m + 1],
+            a_1m,
+            &we[2..m + 2],
+            e1 * inv,
+            &nx1[1..m + 1],
+        );
+        kernels::lin2(
+            &mut bx2[1..m + 1],
+            a_2m,
+            &we[2..m + 2],
+            e2 * inv,
+            &nx2[1..m + 1],
+        );
         // Part of B_M(i,j) that does not involve this row's horizontal gaps.
         kernels::lin4(
             &mut base[1..m + 1],
@@ -292,7 +324,14 @@ fn posterior_scaled(
         y1[m + 1] = 0.0;
         y2[m + 1] = 0.0;
         // B_M(i,j) = base + d1 B_Y1(i,j+1) + d2 B_Y2(i,j+1).
-        kernels::lin2_add(&mut bm[1..m + 1], d1, &y1[2..m + 2], d2, &y2[2..m + 2], &base[1..m + 1]);
+        kernels::lin2_add(
+            &mut bm[1..m + 1],
+            d1,
+            &y1[2..m + 2],
+            d2,
+            &y2[2..m + 2],
+            &base[1..m + 1],
+        );
 
         // Posterior of row i: a single-precision screen over blocks of cells,
         // slightly loose, then the exact test inside blocks that pass.
@@ -300,7 +339,11 @@ fn posterior_scaled(
         let k = (ws.log_s[i] + log_r - log_z).exp();
         let fm = &ws.fmat[i * (m + 1) + 1..(i + 1) * (m + 1)];
         // Terms of the two consistency identities (see `Check`).
-        let started = kernels::dot3(&start_y[1..m + 1], &ws.emis[(i - 1) * m..i * m], &bm[1..m + 1]);
+        let started = kernels::dot3(
+            &start_y[1..m + 1],
+            &ws.emis[(i - 1) * m..i * m],
+            &bm[1..m + 1],
+        );
         if started > 0.0 {
             z_backward_terms.push((started as f64 * tw_x[i - 1] as f64).ln() + log_r);
         }
@@ -343,7 +386,11 @@ fn posterior_scaled(
     for i in 1..=n {
         // Row i was written after row i + 1, so it ends where row i - 1 starts.
         let start = ws.row_start[i] as usize;
-        let end = if i == 1 { ws.tmp_col.len() } else { ws.row_start[i - 1] as usize };
+        let end = if i == 1 {
+            ws.tmp_col.len()
+        } else {
+            ws.row_start[i - 1] as usize
+        };
         out.col.extend_from_slice(&ws.tmp_col[start..end]);
         out.val.extend_from_slice(&ws.tmp_val[start..end]);
         out.cap_open_row(row_cap);
@@ -370,8 +417,17 @@ fn posterior_scaled_f64(
     let width = m + 2;
     let tw_x: Vec<f64> = model.flank_weights(n).iter().map(|&w| w as f64).collect();
     let tw_y: Vec<f64> = model.flank_weights(m).iter().map(|&w| w as f64).collect();
-    let (a_mm, a_1m, a_2m) = (model.a_mm() as f64, model.a_1m() as f64, model.a_2m() as f64);
-    let (d1, e1, d2, e2) = (model.d1 as f64, model.e1 as f64, model.d2 as f64, model.e2 as f64);
+    let (a_mm, a_1m, a_2m) = (
+        model.a_mm() as f64,
+        model.a_1m() as f64,
+        model.a_2m() as f64,
+    );
+    let (d1, e1, d2, e2) = (
+        model.d1 as f64,
+        model.e1 as f64,
+        model.d2 as f64,
+        model.e2 as f64,
+    );
     let e = |i: usize, j: usize| emis[(i - 1) * m + (j - 1)] as f64;
     const SMALL: f64 = 1e-280;
 
@@ -418,7 +474,11 @@ fn posterior_scaled_f64(
 
     // Backward, emitting posterior rows from the last to the first.
     let mut rows: Vec<Vec<(u32, f32)>> = vec![Vec::new(); n];
-    let (mut nm, mut nx1, mut nx2) = (vec![0.0f64; width], vec![0.0f64; width], vec![0.0f64; width]);
+    let (mut nm, mut nx1, mut nx2) = (
+        vec![0.0f64; width],
+        vec![0.0f64; width],
+        vec![0.0f64; width],
+    );
     let mut log_r = 0.0f64;
     let mut z_backward_terms: Vec<f64> = Vec::with_capacity(n);
     let mut expected_pairs = 0.0f64;
@@ -426,12 +486,19 @@ fn posterior_scaled_f64(
     for i in (1..=n).rev() {
         let end_i = tw_x[n - i] * (-log_r).exp();
         let k = (log_s[i] + log_r - log_z).exp();
-        let (mut bm, mut bx1, mut bx2) =
-            (vec![0.0f64; width], vec![0.0f64; width], vec![0.0f64; width]);
+        let (mut bm, mut bx1, mut bx2) = (
+            vec![0.0f64; width],
+            vec![0.0f64; width],
+            vec![0.0f64; width],
+        );
         let (mut y1, mut y2, mut total, mut started) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         for j in (1..=m).rev() {
             // Diagonal continuation into the match at (i + 1, j + 1).
-            let diag = if i < n && j < m { inv * e(i + 1, j + 1) * nm[j + 1] } else { 0.0 };
+            let diag = if i < n && j < m {
+                inv * e(i + 1, j + 1) * nm[j + 1]
+            } else {
+                0.0
+            };
             bx1[j] = a_1m * diag + e1 * inv * nx1[j];
             bx2[j] = a_2m * diag + e2 * inv * nx2[j];
             let value = end_i * tw_y[m - j]
@@ -480,7 +547,11 @@ fn posterior_scaled_f64(
 /// Table of `ln(1 + exp(-d))` for `d` in steps of 1/64 up to 40.
 fn log1p_exp_table() -> &'static [f64] {
     static TABLE: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| (0..=40 * 64 + 1).map(|k| (-(k as f64) / 64.0).exp().ln_1p()).collect())
+    TABLE.get_or_init(|| {
+        (0..=40 * 64 + 1)
+            .map(|k| (-(k as f64) / 64.0).exp().ln_1p())
+            .collect()
+    })
 }
 
 /// `ln(exp(a) + exp(b))`, by linear interpolation in the table (absolute
@@ -539,8 +610,7 @@ fn posterior_log_space(
             fm[i * width + j] = value;
             log_z = log_add(log_z, value + log_tw_x[n - i] + log_tw_y[m - j]);
             for g in 0..2 {
-                x_cur[g][j] =
-                    log_add(open[g] + fm[(i - 1) * width + j], ext[g] + x_prev[g][j]);
+                x_cur[g][j] = log_add(open[g] + fm[(i - 1) * width + j], ext[g] + x_prev[g][j]);
                 y_cur[g][j] = log_add(open[g] + fm[i * width + j - 1], ext[g] + y_cur[g][j - 1]);
             }
         }
@@ -557,7 +627,11 @@ fn posterior_log_space(
         let mut bx_cur = [vec![neg; width], vec![neg; width]];
         let mut by = [neg, neg];
         for j in (1..=m).rev() {
-            let diag = if i < n && j < m { log_e(i + 1, j + 1) + bm_next[j + 1] } else { neg };
+            let diag = if i < n && j < m {
+                log_e(i + 1, j + 1) + bm_next[j + 1]
+            } else {
+                neg
+            };
             let mut value = log_tw_x[n - i] + log_tw_y[m - j];
             value = log_add(value, a_mm + diag);
             for g in 0..2 {
@@ -623,8 +697,7 @@ mod tests {
         fn walk(&mut self, state: u8, i: usize, j: usize, weight: f64) {
             let model = self.model;
             if state == 0 {
-                let total =
-                    weight * self.tw_x[self.n - i] as f64 * self.tw_y[self.m - j] as f64;
+                let total = weight * self.tw_x[self.n - i] as f64 * self.tw_y[self.m - j] as f64;
                 self.z += total;
                 for &(a, b) in &self.path {
                     self.post[(a - 1) * self.m + (b - 1)] += total;
@@ -691,7 +764,10 @@ mod tests {
     struct Lcg(u64);
     impl Lcg {
         fn next(&mut self) -> f32 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((self.0 >> 40) as f32) / (1u64 << 24) as f32
         }
     }
@@ -740,7 +816,11 @@ mod tests {
 
     /// Dense posterior matrix from the log-space routine.
     fn log_space_posterior(n: usize, m: usize, emis: &[f32], model: PairModel) -> Vec<f64> {
-        dense(&posterior_log_space(emis, n, m, &model, 0.0, usize::MAX).0, n, m)
+        dense(
+            &posterior_log_space(emis, n, m, &model, 0.0, usize::MAX).0,
+            n,
+            m,
+        )
     }
 
     fn dense(sparse: &SparseMat, n: usize, m: usize) -> Vec<f64> {
@@ -797,7 +877,10 @@ mod tests {
             let (expected, z) = brute_force(n, m, &emis, model);
             let (sparse, check) = posterior_scaled_f64(&emis, n, m, &model, 0.0, usize::MAX);
             assert!(check.is_consistent(), "case {case}");
-            assert!((check.log_z_forward - z.ln()).abs() < 1e-9, "case {case}: log Z");
+            assert!(
+                (check.log_z_forward - z.ln()).abs() < 1e-9,
+                "case {case}: log Z"
+            );
             for (cell, (g, w)) in dense(&sparse, n, m).iter().zip(&expected).enumerate() {
                 assert!((g - w).abs() < 1e-6, "case {case} cell {cell}: {g} vs {w}");
             }
@@ -831,9 +914,11 @@ mod tests {
         let half = 150;
         let n = 2 * half;
         // Equal blocks share the probability; a stronger second block takes it all.
-        for (first, second, want_first, want_second) in
-            [(8.0f32, 8.0f32, 0.5f64, 0.5f64), (4.0, 8.0, 0.0, 1.0), (8.0, 4.0, 1.0, 0.0)]
-        {
+        for (first, second, want_first, want_second) in [
+            (8.0f32, 8.0f32, 0.5f64, 0.5f64),
+            (4.0, 8.0, 0.0, 1.0),
+            (8.0, 4.0, 1.0, 0.0),
+        ] {
             let emis = crossed_blocks(half, first, second);
             let mut ws = Workspace::default();
             ws.emissions_mut(n, n).copy_from_slice(&emis);
@@ -843,15 +928,24 @@ mod tests {
             let middle = half / 2;
             let p_first = got[middle * n + middle + half];
             let p_second = got[(middle + half) * n + middle];
-            assert!((p_first - want_first).abs() < 0.02, "{first} {second}: first {p_first}");
-            assert!((p_second - want_second).abs() < 0.02, "{first} {second}: second {p_second}");
+            assert!(
+                (p_first - want_first).abs() < 0.02,
+                "{first} {second}: first {p_first}"
+            );
+            assert!(
+                (p_second - want_second).abs() < 0.02,
+                "{first} {second}: second {p_second}"
+            );
         }
     }
 
     #[test]
     fn peaked_emissions_match_log_space_reference() {
         let mut rng = Lcg(23);
-        for (case, &(n, m)) in [(90usize, 120usize), (150, 110), (200, 200)].iter().enumerate() {
+        for (case, &(n, m)) in [(90usize, 120usize), (150, 110), (200, 200)]
+            .iter()
+            .enumerate()
+        {
             let model = PairModel {
                 d1: 0.012,
                 e1: 0.397,
@@ -864,7 +958,9 @@ mod tests {
             };
             // Background odds around e^-2.75, a diagonal of odds around e^8,
             // and a second, shifted diagonal as a competing repeat.
-            let mut emis: Vec<f32> = (0..n * m).map(|_| (-2.75 + 3.0 * rng.next()).exp()).collect();
+            let mut emis: Vec<f32> = (0..n * m)
+                .map(|_| (-2.75 + 3.0 * rng.next()).exp())
+                .collect();
             for i in 0..n.min(m) {
                 emis[i * m + i] = (6.0 + 3.0 * rng.next()).exp();
                 let shifted = (i + m / 2) % m;
@@ -874,7 +970,10 @@ mod tests {
             let mut ws = Workspace::default();
             ws.emissions_mut(n, m).copy_from_slice(&emis);
             let (sparse, check) = posterior_scaled(&mut ws, n, m, &model, 0.0, usize::MAX);
-            assert!(check.is_consistent(), "case {case}: scaled recursion flagged");
+            assert!(
+                check.is_consistent(),
+                "case {case}: scaled recursion flagged"
+            );
             let worst = dense(&sparse, n, m)
                 .iter()
                 .zip(&expected)
@@ -888,8 +987,7 @@ mod tests {
     fn long_pair_stays_finite_and_rows_sum_to_at_most_one() {
         let mut rng = Lcg(11);
         let (n, m) = (700, 900);
-        let model =
-            PairModel {
+        let model = PairModel {
             d1: 0.012,
             e1: 0.4,
             d2: 0.008,
@@ -915,10 +1013,17 @@ mod tests {
             let row_sum: f32 = vals.iter().sum();
             assert!(row_sum <= 1.0 + 1e-3, "row {i} sums to {row_sum}");
             assert!(vals.iter().all(|v| v.is_finite()));
-            if cols.iter().zip(vals).any(|(&c, &v)| c as usize == i + 100 && v > 0.9) {
+            if cols
+                .iter()
+                .zip(vals)
+                .any(|(&c, &v)| c as usize == i + 100 && v > 0.9)
+            {
                 on_diagonal += 1;
             }
         }
-        assert!(on_diagonal > n * 95 / 100, "only {on_diagonal} confident diagonal cells");
+        assert!(
+            on_diagonal > n * 95 / 100,
+            "only {on_diagonal} confident diagonal cells"
+        );
     }
 }

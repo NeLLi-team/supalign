@@ -19,14 +19,17 @@ TIMING_DIR="${TIMING_DIR:-/dev/shm/supalign-timing}"
 GPU="${GPU:-GPU-c2b26c86-ed5d-6065-7705-5dca3ef17ea6}"
 HEAD="$ROOT/data/train/models/head-v2-drop"
 # A Unix socket path is limited to 107 bytes, so it lives in the runtime directory.
-SOCKET="${XDG_RUNTIME_DIR:-/tmp}/supalign-embed.sock"
-BIN="$TIMING_DIR/bin/supalign"
+SOCKET="${SOCKET:-${XDG_RUNTIME_DIR:-/tmp}/supalign-embed.sock}"
+BUILT="$ROOT/supalign/target/release/supalign"
+BIN_SHA="$(sha256sum "$BUILT" | cut -d" " -f1)"
+# The timed copy carries the hash of its content in its name, so a rebuild
+# never replaces a binary that another run is executing.
+BIN="$TIMING_DIR/bin/supalign-${BIN_SHA:0:16}"
 export TIMING_DIR
 
 mkdir -p "$TIMING_DIR/bin" "$TIMING_DIR/models" "$TIMING_DIR/runs" "$ROOT/work/logs"
 [[ -d "$TIMING_DIR/paper940" ]] || cp -r "$ROOT/data/bench/paper940" "$TIMING_DIR/"
-# Copy the binary only when it changed: a running copy cannot be overwritten.
-cmp -s "$ROOT/supalign/target/release/supalign" "$BIN" || cp "$ROOT/supalign/target/release/supalign" "$BIN"
+[[ -x "$BIN" ]] || { cp "$BUILT" "$BIN.partial" && mv "$BIN.partial" "$BIN"; }
 for model in student-esm35.sesp student-esm35.sesp.params teacher-esm650.sesp; do
     [[ -f "$TIMING_DIR/models/$model" ]] || cp "$ROOT/data/models/$model" "$TIMING_DIR/models/"
 done
@@ -46,7 +49,15 @@ timed() {  # LABEL COMMAND [DATASETS]
         echo "skip $label (scores exist)"
         return
     fi
+    local started revision dirty=false
+    started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    revision="$(git -C "$ROOT" rev-parse HEAD)"
+    [[ -z "$(git -C "$ROOT" status --porcelain -- supalign)" ]] || dirty=true
     "$ROOT/bench/timed_run.sh" "$@" > "$ROOT/work/logs/$label.log" 2>&1
+    # One record per run: when it started and which source and binary it used.
+    printf '{"label": "%s", "started_utc": "%s", "git_revision": "%s", "supalign_source_dirty": %s, "supalign_binary_sha256": "%s", "cores": "%s"}\n' \
+        "$label" "$started" "$revision" "$dirty" "$BIN_SHA" "${CORES:-8-15}" \
+        > "$ROOT/work/runs/$label/provenance.json"
     echo "done $label"
 }
 
@@ -79,7 +90,8 @@ stage_teacher_cpu() {
 
 stage_teacher_gpu() {
     # The embedding server keeps the teacher on the GPU; each family costs one
-    # request plus the alignment. The server shares the 8 timed cores.
+    # request, which the binary sends itself, plus the alignment. The server
+    # shares the 8 timed cores.
     CUDA_VISIBLE_DEVICES="$GPU" CONDA_PREFIX="$ROOT/.pixi/envs/ml" taskset -c "${CORES:-8-15}" \
         "$ML_PY" "$ROOT/ml/embed_server.py" --head "$HEAD" --socket "$SOCKET" \
         > "$ROOT/work/logs/embed-server.log" 2>&1 &
@@ -88,7 +100,7 @@ stage_teacher_gpu() {
         kill -0 "$server" 2>/dev/null || { echo "embedding server failed; see work/logs/embed-server.log" >&2; return 1; }
         sleep 1
     done
-    timed final-teacher-gpu "$ENV_BIN/python $ROOT/ml/embed_client.py $SOCKET {in} {out}.semb && $BIN {in} {out} --threads {threads} --emb {out}.semb && rm {out}.semb"
+    timed final-teacher-gpu "$BIN {in} {out} --threads {threads} --embed-server $SOCKET"
     "$ENV_BIN/python" "$ROOT/ml/embed_client.py" "$SOCKET" quit
     wait
 }

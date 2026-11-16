@@ -178,10 +178,23 @@ def provenance() -> str:
         f"git revision: {git('rev-parse', 'HEAD')} (uncommitted changes: {dirty})",
         f"python {sys.version.split()[0]}, polars {pl.__version__}",
         "command: jupyter nbconvert --to notebook --execute --inplace evaluation.ipynb",
-        "--- provenance.txt of the timed runs ---",
+        "--- tool versions (provenance.txt of the last driver call) ---",
         (here / "provenance.txt").read_text(encoding="utf-8").strip(),
     ]
     return "\n".join(lines)
+
+
+def run_records() -> pl.DataFrame:
+    """One row per timed run made here: start, source revision, binary, cores."""
+    records = []
+    for label, name in LOCAL_TOOLS.items():
+        path = RUNS / label / "provenance.json"
+        if path.exists():
+            record = json.loads(path.read_text(encoding="utf-8"))
+            record["supalign_binary_sha256"] = record["supalign_binary_sha256"][:16]
+            record["git_revision"] = record["git_revision"][:12]
+            records.append({"tool": name, **record})
+    return pl.DataFrame(records).drop("label")
 
 
 def paired(
@@ -308,3 +321,49 @@ def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
     fig.savefig(stem.with_suffix(".png"), dpi=300)
     fig.savefig(stem.with_suffix(".svg"))
     plt.show()
+
+
+def markdown_table(rows: pl.DataFrame, split: str | None = None) -> str:
+    """The wide summary as a Markdown table, for the README and the wiki."""
+    table = wide(summary(rows, split))
+    header = ["Tool"]
+    for dataset in DATASETS:
+        header += [f"{dataset} SP", "TC", "time (s)"]
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| --- |" + " ---: |" * (len(header) - 1),
+    ]
+    for row in table.iter_rows(named=True):
+        cells = [row["tool"]]
+        for dataset in DATASETS:
+            sp, tc, wall = (row[f"{dataset} {key}"] for key in ("SP", "TC", "s"))
+            if sp is None:
+                cells += ["n/a", "n/a", "n/a"]
+            else:
+                cells += [f"{sp:.3f}", f"{tc:.3f}", f"{wall:d}"]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def update_marked_block(path: Path, name: str, content: str) -> None:
+    """Replace the text between ``<!-- name:start -->`` and ``<!-- name:end -->``."""
+    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+    text = path.read_text(encoding="utf-8")
+    head, _, rest = text.partition(start)
+    _, _, tail = rest.partition(end)
+    if not rest or not tail:
+        raise ValueError(f"{path}: markers of block {name!r} not found")
+    path.write_text(f"{head}{start}\n{content}\n{end}{tail}", encoding="utf-8")
+
+
+def main() -> int:
+    """Write the result tables into the README and the wiki landing page."""
+    rows = all_rows()
+    for path in (PROJECT / "README.md", PROJECT / "doc" / "index.md"):
+        update_marked_block(path, "results-all", markdown_table(rows))
+        update_marked_block(path, "results-test", markdown_table(rows, "test"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

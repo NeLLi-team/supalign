@@ -18,7 +18,13 @@ impl SparseMat {
     pub fn with_rows(nrows: usize, ncols: usize) -> Self {
         let mut row_ptr = Vec::with_capacity(nrows + 1);
         row_ptr.push(0);
-        Self { nrows, ncols, row_ptr, col: Vec::new(), val: Vec::new() }
+        Self {
+            nrows,
+            ncols,
+            row_ptr,
+            col: Vec::new(),
+            val: Vec::new(),
+        }
     }
 
     /// Close the row that entries were pushed to since the last call.
@@ -89,7 +95,13 @@ impl SparseMat {
                 next[c as usize] += 1;
             }
         }
-        SparseMat { nrows: self.ncols, ncols: self.nrows, row_ptr, col, val }
+        SparseMat {
+            nrows: self.ncols,
+            ncols: self.nrows,
+            row_ptr,
+            col,
+            val,
+        }
     }
 }
 

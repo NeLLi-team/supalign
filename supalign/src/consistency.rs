@@ -81,12 +81,26 @@ pub struct Relax {
 pub fn relax(table: &PairTable, weights: &[f32], settings: Relax, lens: &[usize]) -> PairTable {
     let n = table.n;
     let pairs = pair_list(n);
-    let aligned = if settings.abstain { aligned_probabilities(table, lens) } else { Vec::new() };
+    let aligned = if settings.abstain {
+        aligned_probabilities(table, lens)
+    } else {
+        Vec::new()
+    };
     let similarity = similarities(table, lens);
     let upper: Vec<SparseMat> = pairs
         .par_iter()
         .map_init(Scratch::default, |scratch, &(x, y)| {
-            relax_pair(table, weights, settings, &aligned, &similarity, x, y, lens, scratch)
+            relax_pair(
+                table,
+                weights,
+                settings,
+                &aligned,
+                &similarity,
+                x,
+                y,
+                lens,
+                scratch,
+            )
         })
         .collect();
     PairTable::from_upper(n, upper)
@@ -161,7 +175,12 @@ fn relax_pair(
         // Keep the third sequences that are most informative for this pair.
         let mut ranked: Vec<(f32, usize)> = (0..n)
             .filter(|&z| z != x && z != y)
-            .map(|z| (weights[z] * similarity[x * n + z] * similarity[z * n + y], z))
+            .map(|z| {
+                (
+                    weights[z] * similarity[x * n + z] * similarity[z * n + y],
+                    z,
+                )
+            })
             .collect();
         ranked.select_nth_unstable_by(settings.witness_cap, |a, b| b.0.total_cmp(&a.0));
         for &(_, z) in &ranked[settings.witness_cap..] {
@@ -174,7 +193,11 @@ fn relax_pair(
 
     // Rows of the accumulator handled per pass: all of them when the dense
     // matrix is small enough, else one row at a time.
-    let block = if len_x * len_y <= DENSE_CELLS { len_x } else { 1 };
+    let block = if len_x * len_y <= DENSE_CELLS {
+        len_x
+    } else {
+        1
+    };
     if acc.len() < block * len_y {
         acc.resize(block * len_y, 0.0);
     }
@@ -228,8 +251,11 @@ fn relax_pair(
                 hi = hi.max(j);
             }
             if lo <= hi {
-                let cover_x =
-                    if settings.abstain { &aligned[x][i * n..(i + 1) * n] } else { &[][..] };
+                let cover_x = if settings.abstain {
+                    &aligned[x][i * n..(i + 1) * n]
+                } else {
+                    &[][..]
+                };
                 // Smallest possible denominator of this row: every third
                 // sequence votes at least with its coverage of residue i.
                 let witness_weight = full_weight - direct_weight;
@@ -291,8 +317,7 @@ mod tests {
         };
         let table = PairTable::from_upper(3, vec![diagonal(), diagonal(), diagonal()]);
         for abstain in [false, true] {
-            let settings =
-                Relax {
+            let settings = Relax {
                 direct: 2.0,
                 factor_cutoff: 0.0,
                 cutoff: 0.01,
@@ -309,7 +334,11 @@ mod tests {
                     assert_eq!(cols, &[i as u32]);
                     // Plain: (2 * 0.5 + 0.25) / 3. Coverage-weighted: (1 + 0.25) / (2 + 0.5).
                     let expected = if abstain { 0.5 } else { 1.25 / 3.0 };
-                    assert!((vals[0] - expected).abs() < 1e-6, "{abstain} {x} {y}: {}", vals[0]);
+                    assert!(
+                        (vals[0] - expected).abs() < 1e-6,
+                        "{abstain} {x} {y}: {}",
+                        vals[0]
+                    );
                 }
             }
         }

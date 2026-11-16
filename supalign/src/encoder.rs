@@ -104,22 +104,38 @@ impl Layout {
     }
 
     fn linear(&mut self, n_out: usize, n_in: usize) -> Linear {
-        let count = if self.packed { kernels::packed_len(n_in, n_out) } else { n_out * n_in };
+        let count = if self.packed {
+            kernels::packed_len(n_in, n_out)
+        } else {
+            n_out * n_in
+        };
         let w = (self.at, self.at + count);
         self.at += count;
         self.tensors.push((w, Some((n_in, n_out))));
-        Linear { w, b: self.take(n_out), n_in, n_out }
+        Linear {
+            w,
+            b: self.take(n_out),
+            n_in,
+            n_out,
+        }
     }
 
     fn norm(&mut self, width: usize) -> Norm {
-        Norm { gain: self.take(width), bias: self.take(width) }
+        Norm {
+            gain: self.take(width),
+            bias: self.take(width),
+        }
     }
 }
 
 impl Model {
     fn new(shape: &Shape, packed: bool) -> Self {
         let (width, ffn) = (shape.width, shape.ffn);
-        let mut layout = Layout { at: 0, packed, tensors: Vec::new() };
+        let mut layout = Layout {
+            at: 0,
+            packed,
+            tensors: Vec::new(),
+        };
         let table = layout.take(TOKENS * width);
         let blocks: Vec<Block> = (0..shape.layers)
             .map(|_| Block {
@@ -141,7 +157,16 @@ impl Model {
         } else {
             (None, layout.linear(shape.dim, width))
         };
-        Self { table, blocks, final_norm, mix, head, project, total: layout.at, tensors: layout.tensors }
+        Self {
+            table,
+            blocks,
+            final_norm,
+            mix,
+            head,
+            project,
+            total: layout.at,
+            tensors: layout.tensors,
+        }
     }
 }
 
@@ -194,7 +219,10 @@ impl Encoder {
     /// is memory-mapped and needs no load-time work.
     pub fn read(path: &Path) -> io::Result<Self> {
         let bad = |what: &str| {
-            io::Error::new(io::ErrorKind::InvalidData, format!("{}: {what}", path.display()))
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {what}", path.display()),
+            )
         };
         let mut file = fs::File::open(path)?;
         let mut header = [0u8; HEADER];
@@ -204,7 +232,8 @@ impl Encoder {
             magic if magic == MAGIC => false,
             _ => return Err(bad("not an encoder weight file of this version")),
         };
-        let u32_at = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap()) as usize;
+        let u32_at =
+            |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap()) as usize;
         let f32_at = |at: usize| f32::from_le_bytes(header[at..at + 4].try_into().unwrap());
         let shape = Shape {
             layers: u32_at(8),
@@ -237,9 +266,16 @@ impl Encoder {
         // Bound the sizes before computing the layout, so that a corrupt
         // header cannot overflow the arithmetic or ask for a huge allocation.
         let limit = 1usize << 16;
-        if [shape.layers, shape.width, shape.heads, shape.ffn, shape.dim, shape.hidden]
-            .iter()
-            .any(|&value| value > limit)
+        if [
+            shape.layers,
+            shape.width,
+            shape.heads,
+            shape.ffn,
+            shape.dim,
+            shape.hidden,
+        ]
+        .iter()
+        .any(|&value| value > limit)
             || !shape.scale.is_finite()
             || !shape.null.is_finite()
         {
@@ -274,13 +310,15 @@ impl Encoder {
                 targets.push(head);
                 rest = tail;
             }
-            targets.into_par_iter().zip(&raw_model.tensors).for_each(|(target, &(range, matrix))| {
-                let source = &raw[range.0..range.1];
-                match matrix {
-                    Some((n_in, n_out)) => kernels::pack_weights(source, n_in, n_out, target),
-                    None => target.copy_from_slice(source),
-                }
-            });
+            targets.into_par_iter().zip(&raw_model.tensors).for_each(
+                |(target, &(range, matrix))| {
+                    let source = &raw[range.0..range.1];
+                    match matrix {
+                        Some((n_in, n_out)) => kernels::pack_weights(source, n_in, n_out, target),
+                        None => target.copy_from_slice(source),
+                    }
+                },
+            );
             Storage::Owned(values)
         };
         Ok(Self {
@@ -310,8 +348,15 @@ impl Encoder {
         let shape = &self.shape;
         let mut header = Vec::with_capacity(HEADER);
         header.extend_from_slice(MAGIC_PACKED);
-        let sizes =
-            [shape.layers, shape.width, shape.heads, shape.ffn, shape.dim, shape.hidden, shape.n_mix];
+        let sizes = [
+            shape.layers,
+            shape.width,
+            shape.heads,
+            shape.ffn,
+            shape.dim,
+            shape.hidden,
+            shape.n_mix,
+        ];
         for value in sizes {
             header.extend_from_slice(&(value as u32).to_le_bytes());
         }
@@ -334,7 +379,11 @@ impl Encoder {
 
     /// The packed weights of a linear layer.
     fn weights(&self, layer: Linear) -> PackedWeights<'_> {
-        PackedWeights { n_in: layer.n_in, n_out: layer.n_out, data: self.slice(layer.w) }
+        PackedWeights {
+            n_in: layer.n_in,
+            n_out: layer.n_out,
+            data: self.slice(layer.w),
+        }
     }
 
     fn slice(&self, range: (usize, usize)) -> &[f32] {
@@ -344,20 +393,22 @@ impl Encoder {
     /// `out = a x w^T + b` over all rows of `a`, rows split across threads.
     fn apply(&self, layer: Linear, a: &[f32], out: &mut [f32]) {
         let (packed, bias) = (self.weights(layer), self.slice(layer.b));
-        out.par_chunks_mut(ROWS * layer.n_out).zip(a.par_chunks(ROWS * layer.n_in)).for_each(
-            |(o, x)| {
+        out.par_chunks_mut(ROWS * layer.n_out)
+            .zip(a.par_chunks(ROWS * layer.n_in))
+            .for_each(|(o, x)| {
                 kernels::matmul_packed(x, packed, bias, o);
-            },
-        );
+            });
     }
 
     /// Layer normalisation of all rows, split across threads.
     fn normalise(&self, norm: Norm, x: &[f32], out: &mut [f32]) {
         let width = self.width;
         let (gain, bias) = (self.slice(norm.gain), self.slice(norm.bias));
-        out.par_chunks_mut(ROWS * width).zip(x.par_chunks(ROWS * width)).for_each(|(o, i)| {
-            layer_norm(i, gain, bias, width, o);
-        });
+        out.par_chunks_mut(ROWS * width)
+            .zip(x.par_chunks(ROWS * width))
+            .for_each(|(o, i)| {
+                layer_norm(i, gain, bias, width, o);
+            });
     }
 
     /// Embed every sequence (residue class codes `0..=20`).
@@ -373,19 +424,31 @@ impl Encoder {
                 tiles.push(Tile { seq, start: 0, len });
             } else {
                 let last = len - WINDOW;
-                tiles.extend((0..last).step_by(STRIDE).map(|start| Tile { seq, start, len: WINDOW }));
-                tiles.push(Tile { seq, start: last, len: WINDOW });
+                tiles.extend((0..last).step_by(STRIDE).map(|start| Tile {
+                    seq,
+                    start,
+                    len: WINDOW,
+                }));
+                tiles.push(Tile {
+                    seq,
+                    start: last,
+                    len: WINDOW,
+                });
             }
         }
         let width = self.width;
-        let mut sums: Vec<Vec<f32>> = codes.iter().map(|c| vec![0.0f32; c.len() * width]).collect();
+        let mut sums: Vec<Vec<f32>> = codes
+            .iter()
+            .map(|c| vec![0.0f32; c.len() * width])
+            .collect();
         let mut weight_sums: Vec<Vec<f32>> = codes.iter().map(|c| vec![0.0f32; c.len()]).collect();
         // Batches bound the working memory; tiles are grouped in input order.
         let mut first = 0;
         while first < tiles.len() {
             let mut end = first;
             let mut tokens = 0;
-            while end < tiles.len() && (end == first || tokens + tiles[end].len + 2 <= BATCH_TOKENS) {
+            while end < tiles.len() && (end == first || tokens + tiles[end].len + 2 <= BATCH_TOKENS)
+            {
                 tokens += tiles[end].len + 2;
                 end += 1;
             }
@@ -422,9 +485,20 @@ impl Encoder {
                 if let Some((norm, hidden)) = self.head {
                     // Two-layer head: layer norm, hidden layer, GELU, projection.
                     let mut normed = vec![0.0f32; states.len()];
-                    layer_norm(states, self.slice(norm.gain), self.slice(norm.bias), width, &mut normed);
+                    layer_norm(
+                        states,
+                        self.slice(norm.gain),
+                        self.slice(norm.bias),
+                        width,
+                        &mut normed,
+                    );
                     let mut wide = vec![0.0f32; weights.len() * hidden.n_out];
-                    kernels::matmul_packed(&normed, self.weights(hidden), self.slice(hidden.b), &mut wide);
+                    kernels::matmul_packed(
+                        &normed,
+                        self.weights(hidden),
+                        self.slice(hidden.b),
+                        &mut wide,
+                    );
                     kernels::gelu_in_place(&mut wide);
                     kernels::matmul_packed(&wide, project, self.slice(self.project.b), &mut out);
                 } else {
@@ -456,7 +530,9 @@ impl Encoder {
         let mut x = vec![0.0f32; total * width];
         for (tile, &offset) in tiles.iter().zip(&offsets) {
             let residues = &codes[tile.seq][tile.start..tile.start + tile.len];
-            let ids = std::iter::once(CLS).chain(residues.iter().copied()).chain(std::iter::once(EOS));
+            let ids = std::iter::once(CLS)
+                .chain(residues.iter().copied())
+                .chain(std::iter::once(EOS));
             for (row, id) in x[offset * width..].chunks_exact_mut(width).zip(ids) {
                 row.copy_from_slice(&table[id as usize * width..(id as usize + 1) * width]);
             }
@@ -471,7 +547,11 @@ impl Encoder {
         // With a layer mix, the output is the weighted sum of the normalised
         // input of every block and of the final state.
         let mix = self.slice(self.mix);
-        let mut mixed = if mix.is_empty() { Vec::new() } else { vec![0.0f32; total * width] };
+        let mut mixed = if mix.is_empty() {
+            Vec::new()
+        } else {
+            vec![0.0f32; total * width]
+        };
         for (index, block) in self.blocks.iter().enumerate() {
             if !mix.is_empty() {
                 add_normalised(&x, mix[index], width, &mut mixed);
@@ -666,16 +746,19 @@ impl Rotary {
 
 /// `out += weight * standardised rows of x` (zero mean, unit variance per row).
 fn add_normalised(x: &[f32], weight: f32, width: usize, out: &mut [f32]) {
-    out.par_chunks_mut(ROWS * width).zip(x.par_chunks(ROWS * width)).for_each(|(o, i)| {
-        for (row, target) in i.chunks_exact(width).zip(o.chunks_exact_mut(width)) {
-            let mean = row.iter().sum::<f32>() / width as f32;
-            let variance = row.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / width as f32;
-            let scale = weight / (variance + NORM_EPS).sqrt();
-            for (t, &v) in target.iter_mut().zip(row) {
-                *t += (v - mean) * scale;
+    out.par_chunks_mut(ROWS * width)
+        .zip(x.par_chunks(ROWS * width))
+        .for_each(|(o, i)| {
+            for (row, target) in i.chunks_exact(width).zip(o.chunks_exact_mut(width)) {
+                let mean = row.iter().sum::<f32>() / width as f32;
+                let variance =
+                    row.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / width as f32;
+                let scale = weight / (variance + NORM_EPS).sqrt();
+                for (t, &v) in target.iter_mut().zip(row) {
+                    *t += (v - mean) * scale;
+                }
             }
-        }
-    });
+        });
 }
 
 /// Layer normalisation of every row of `x` (rows of `width` values).
@@ -711,16 +794,28 @@ mod tests {
         let mut state = 12345u64;
         let mut values: Vec<f32> = (0..model.total)
             .map(|_| {
-                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 ((state >> 40) as f32 / (1u64 << 24) as f32 - 0.5) * 0.6
             })
             .collect();
         // Layer mix weights are positive and sum to one.
         let (start, end) = model.mix;
-        values[start..end].iter_mut().for_each(|v| *v = 1.0 / n_mix.max(1) as f32);
+        values[start..end]
+            .iter_mut()
+            .for_each(|v| *v = 1.0 / n_mix.max(1) as f32);
         let mut bytes = Vec::new();
         bytes.extend_from_slice(MAGIC);
-        for size in [shape.layers, shape.width, shape.heads, shape.ffn, shape.dim, hidden, n_mix] {
+        for size in [
+            shape.layers,
+            shape.width,
+            shape.heads,
+            shape.ffn,
+            shape.dim,
+            hidden,
+            n_mix,
+        ] {
             bytes.extend_from_slice(&(size as u32).to_le_bytes());
         }
         bytes.extend_from_slice(&shape.scale.to_le_bytes());
@@ -766,13 +861,16 @@ mod tests {
         write_raw(&raw, 0, 0);
         let encoder = Encoder::read(&raw).unwrap();
         let long: Vec<u8> = (0..WINDOW + 300).map(|i| (i % 20) as u8).collect();
-        let out = encoder.embed_all(&[long.clone()]);
+        let out = encoder.embed_all(std::slice::from_ref(&long));
         assert_eq!(out.len_of(0), long.len());
         assert!(out.vectors[0].iter().all(|v| v.is_finite()));
         // The first residues come from the first tile alone.
         let head = encoder.embed_all(&[long[..WINDOW].to_vec()]);
         let dim = 8;
-        for (a, b) in out.vectors[0][..50 * dim].iter().zip(&head.vectors[0][..50 * dim]) {
+        for (a, b) in out.vectors[0][..50 * dim]
+            .iter()
+            .zip(&head.vectors[0][..50 * dim])
+        {
             assert!((a - b).abs() < 1e-4);
         }
         fs::remove_dir_all(&dir).unwrap();

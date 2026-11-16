@@ -147,7 +147,10 @@ impl Params {
             return Err("temp must be positive and sub_mix must not be negative".to_string());
         }
         if !(self.cutoff > 0.0 && self.cutoff < 1.0) {
-            return Err(format!("cutoff must be between 0 and 1, got {}", self.cutoff));
+            return Err(format!(
+                "cutoff must be between 0 and 1, got {}",
+                self.cutoff
+            ));
         }
         if self.core_max < 2 || self.add_hubs < 1 || self.row_cap < 1 {
             return Err("core_max must be at least 2; add_hubs and row_cap at least 1".to_string());
@@ -179,8 +182,9 @@ impl Params {
         let (name, value) = assignment
             .split_once('=')
             .ok_or_else(|| format!("expected name=value, got {assignment:?}"))?;
-        let number: f64 =
-            value.parse().map_err(|_| format!("{name}: {value:?} is not a number"))?;
+        let number: f64 = value
+            .parse()
+            .map_err(|_| format!("{name}: {value:?} is not a number"))?;
         if !number.is_finite() {
             return Err(format!("{name}: {value:?} is not a finite number"));
         }

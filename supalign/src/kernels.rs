@@ -23,13 +23,21 @@ pub fn lin4_mul(
 ) {
     let n = out.len();
     assert!(e.len() >= n && x.len() >= n && y.len() >= n && z.len() >= n && w.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: all slices hold at least `n` elements (asserted above) and the
     // required CPU features are enabled for this build.
     unsafe {
         avx2::lin4_mul(out, e, a, x, b, y, c, z, d, w)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::lin4_mul(out, e, a, x, b, y, c, z, d, w)
 }
 
@@ -49,12 +57,20 @@ pub fn lin4(
 ) {
     let n = out.len();
     assert!(x.len() >= n && y.len() >= n && z.len() >= n && w.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::lin4(out, a, x, b, y, c, z, d, w)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::lin4(out, a, x, b, y, c, z, d, w)
 }
 
@@ -63,12 +79,20 @@ pub fn lin4(
 pub fn lin2_add(out: &mut [f32], a: f32, x: &[f32], b: f32, y: &[f32], z: &[f32]) {
     let n = out.len();
     assert!(x.len() >= n && y.len() >= n && z.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::lin2_add(out, a, x, b, y, z)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::lin2_add(out, a, x, b, y, z)
 }
 
@@ -77,12 +101,20 @@ pub fn lin2_add(out: &mut [f32], a: f32, x: &[f32], b: f32, y: &[f32], z: &[f32]
 pub fn lin2(out: &mut [f32], a: f32, x: &[f32], b: f32, y: &[f32]) {
     let n = out.len();
     assert!(x.len() >= n && y.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::lin2(out, a, x, b, y)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::lin2(out, a, x, b, y)
 }
 
@@ -91,12 +123,20 @@ pub fn lin2(out: &mut [f32], a: f32, x: &[f32], b: f32, y: &[f32]) {
 pub fn mul_scaled(out: &mut [f32], x: &[f32], y: &[f32], s: f32) {
     let n = out.len();
     assert!(x.len() >= n && y.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::mul_scaled(out, x, y, s)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::mul_scaled(out, x, y, s)
 }
 
@@ -104,12 +144,20 @@ pub fn mul_scaled(out: &mut [f32], x: &[f32], y: &[f32], s: f32) {
 #[inline]
 pub fn axpy(out: &mut [f32], c: f32, x: &[f32]) {
     assert!(x.len() >= out.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::axpy(out, c, x)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::axpy(out, c, x)
 }
 
@@ -118,12 +166,20 @@ pub fn axpy(out: &mut [f32], c: f32, x: &[f32]) {
 pub fn axpy4(out: &mut [f32], c: [f32; 4], x0: &[f32], x1: &[f32], x2: &[f32], x3: &[f32]) {
     let n = out.len();
     assert!(x0.len() >= n && x1.len() >= n && x2.len() >= n && x3.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::axpy4(out, c, x0, x1, x2, x3)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::axpy4(out, c, x0, x1, x2, x3)
 }
 
@@ -191,13 +247,21 @@ pub fn matmul_bt(a: &[f32], w: &[f32], bias: &[f32], n_in: usize, n_out: usize, 
 fn dot_rows(block: &[f32], stride: usize, at: usize, w: &[f32]) -> [f32; 8] {
     let count = block.len() / stride;
     debug_assert!(count <= 8 && at + w.len() <= stride);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: `block` holds `count` rows of `stride` values and the columns
     // `at..at + w.len()` lie inside a row; CPU features enabled for this build.
     unsafe {
         avx2::dot_rows(block, stride, at, count, w)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     {
         let mut out = [0.0f32; 8];
         for (k, row) in block.chunks_exact(stride).enumerate() {
@@ -298,7 +362,8 @@ pub fn matmul_packed(a: &[f32], w: PackedWeights, bias: &[f32], out: &mut [f32])
                     let j0 = block * PACK_COLS;
                     let n_cols = PACK_COLS.min(n_out - j0);
                     for r in 0..n_rows {
-                        let target = &mut out[(row0 + r) * n_out + j0..(row0 + r) * n_out + j0 + n_cols];
+                        let target =
+                            &mut out[(row0 + r) * n_out + j0..(row0 + r) * n_out + j0 + n_cols];
                         for (slot, &value) in target.iter_mut().zip(&tile[r][..n_cols]) {
                             *slot += value;
                         }
@@ -315,13 +380,21 @@ pub fn matmul_packed(a: &[f32], w: PackedWeights, bias: &[f32], out: &mut [f32])
 #[inline]
 fn tile_6x16(a: &[f32], w: &[f32], k_len: usize) -> [[f32; PACK_COLS]; PACK_ROWS] {
     debug_assert!(a.len() >= k_len * PACK_ROWS && w.len() >= k_len * PACK_COLS);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: both slices cover `k_len` groups (checked above in debug builds,
     // guaranteed by the caller's slicing); CPU features enabled for this build.
     unsafe {
         avx2::tile_6x16(a.as_ptr(), w.as_ptr(), k_len)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     {
         let mut tile = [[0.0f32; PACK_COLS]; PACK_ROWS];
         for k in 0..k_len {
@@ -338,12 +411,20 @@ fn tile_6x16(a: &[f32], w: &[f32], k_len: usize) -> [[f32; PACK_COLS]; PACK_ROWS
 
 /// Exact GELU, `0.5 x (1 + erf(x / sqrt 2))`, in place (absolute error below 1e-4).
 pub fn gelu_in_place(x: &mut [f32]) {
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: CPU features enabled for this build; the function stays inside `x`.
     unsafe {
         avx2::gelu_in_place(x)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     x.iter_mut().for_each(|v| *v = portable::gelu(*v))
 }
 
@@ -352,12 +433,20 @@ pub fn gelu_in_place(x: &mut [f32]) {
 pub fn weighted_max_sum(w: &[f32], a: &[f32], b: &[f32]) -> f32 {
     let n = w.len();
     assert!(a.len() >= n && b.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::weighted_max_sum(w, a, b)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::weighted_max_sum(w, a, b)
 }
 
@@ -366,12 +455,20 @@ pub fn weighted_max_sum(w: &[f32], a: &[f32], b: &[f32]) -> f32 {
 pub fn sum3(x: &[f32], y: &[f32], z: &[f32]) -> f32 {
     let n = x.len();
     assert!(y.len() >= n && z.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::sum3(x, y, z)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::sum3(x, y, z)
 }
 
@@ -379,12 +476,20 @@ pub fn sum3(x: &[f32], y: &[f32], z: &[f32]) -> f32 {
 #[inline]
 pub fn dot(x: &[f32], y: &[f32]) -> f32 {
     assert!(y.len() >= x.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::dot(x, y)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::dot(x, y)
 }
 
@@ -393,12 +498,20 @@ pub fn dot(x: &[f32], y: &[f32]) -> f32 {
 pub fn dot3(x: &[f32], y: &[f32], z: &[f32]) -> f32 {
     let n = x.len();
     assert!(y.len() >= n && z.len() >= n);
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::dot3(x, y, z)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::dot3(x, y, z)
 }
 
@@ -411,12 +524,20 @@ pub fn dot3(x: &[f32], y: &[f32], z: &[f32]) -> f32 {
 #[inline]
 pub fn scan_forward(src: &[f32], coeff: f32, e: f32, out: &mut [f32]) {
     assert_eq!(src.len(), out.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: equal slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::scan_forward(src, coeff, e, out)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::scan_forward(src, coeff, e, out)
 }
 
@@ -425,12 +546,20 @@ pub fn scan_forward(src: &[f32], coeff: f32, e: f32, out: &mut [f32]) {
 #[inline]
 pub fn scan_backward(src: &[f32], coeff: f32, e: f32, out: &mut [f32]) {
     assert_eq!(src.len(), out.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: equal slice lengths asserted above; CPU features enabled for this build.
     unsafe {
         avx2::scan_backward(src, coeff, e, out)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     portable::scan_backward(src, coeff, e, out)
 }
 
@@ -442,7 +571,11 @@ pub fn for_blocks_above(x: &[f32], y: &[f32], threshold: f32, mut visit: impl Fn
     let n = x.len();
     assert!(y.len() >= n);
     let mut j = 0;
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     {
         use std::arch::x86_64::*;
         // SAFETY: loads stay below `n`, which both slices cover; CPU features
@@ -450,8 +583,10 @@ pub fn for_blocks_above(x: &[f32], y: &[f32], threshold: f32, mut visit: impl Fn
         unsafe {
             let limit = _mm256_set1_ps(threshold);
             while j + 8 <= n {
-                let product =
-                    _mm256_mul_ps(_mm256_loadu_ps(x.as_ptr().add(j)), _mm256_loadu_ps(y.as_ptr().add(j)));
+                let product = _mm256_mul_ps(
+                    _mm256_loadu_ps(x.as_ptr().add(j)),
+                    _mm256_loadu_ps(y.as_ptr().add(j)),
+                );
                 if _mm256_movemask_ps(_mm256_cmp_ps::<_CMP_GE_OQ>(product, limit)) != 0 {
                     visit(j, j + 8);
                 }
@@ -461,7 +596,11 @@ pub fn for_blocks_above(x: &[f32], y: &[f32], threshold: f32, mut visit: impl Fn
     }
     while j < n {
         let end = (j + 8).min(n);
-        if x[j..end].iter().zip(&y[j..end]).any(|(a, b)| a * b >= threshold) {
+        if x[j..end]
+            .iter()
+            .zip(&y[j..end])
+            .any(|(a, b)| a * b >= threshold)
+        {
             visit(j, end);
         }
         j = end;
@@ -471,12 +610,20 @@ pub fn for_blocks_above(x: &[f32], y: &[f32], threshold: f32, mut visit: impl Fn
 /// `x[j] = exp(x[j])` with a relative error below 2e-4.
 #[inline]
 pub fn exp_in_place(x: &mut [f32]) {
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    ))]
     // SAFETY: CPU features enabled for this build; the function stays inside `x`.
     unsafe {
         avx2::exp_in_place(x)
     }
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "fma"
+    )))]
     x.iter_mut().for_each(|v| *v = portable::exp(*v))
 }
 
@@ -625,7 +772,11 @@ pub mod portable {
     }
 }
 
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "fma"
+))]
 mod avx2 {
     use std::arch::x86_64::*;
 
@@ -662,8 +813,12 @@ mod avx2 {
         w: &[f32],
     ) {
         let n = out.len();
-        let (va, vb, vc, vd) =
-            (_mm256_set1_ps(a), _mm256_set1_ps(b), _mm256_set1_ps(c), _mm256_set1_ps(d));
+        let (va, vb, vc, vd) = (
+            _mm256_set1_ps(a),
+            _mm256_set1_ps(b),
+            _mm256_set1_ps(c),
+            _mm256_set1_ps(d),
+        );
         let mut j = 0;
         while j + 8 <= n {
             let inner = _mm256_fmadd_ps(
@@ -705,8 +860,12 @@ mod avx2 {
         w: &[f32],
     ) {
         let n = out.len();
-        let (va, vb, vc, vd) =
-            (_mm256_set1_ps(a), _mm256_set1_ps(b), _mm256_set1_ps(c), _mm256_set1_ps(d));
+        let (va, vb, vc, vd) = (
+            _mm256_set1_ps(a),
+            _mm256_set1_ps(b),
+            _mm256_set1_ps(c),
+            _mm256_set1_ps(d),
+        );
         let mut j = 0;
         while j + 8 <= n {
             let value = _mm256_fmadd_ps(
@@ -721,7 +880,17 @@ mod avx2 {
             store(out, j, value);
             j += 8;
         }
-        super::portable::lin4(&mut out[j..], a, &x[j..], b, &y[j..], c, &z[j..], d, &w[j..]);
+        super::portable::lin4(
+            &mut out[j..],
+            a,
+            &x[j..],
+            b,
+            &y[j..],
+            c,
+            &z[j..],
+            d,
+            &w[j..],
+        );
     }
 
     pub unsafe fn lin2_add(out: &mut [f32], a: f32, x: &[f32], b: f32, y: &[f32], z: &[f32]) {
@@ -742,7 +911,11 @@ mod avx2 {
         let (va, vb) = (_mm256_set1_ps(a), _mm256_set1_ps(b));
         let mut j = 0;
         while j + 8 <= n {
-            store(out, j, _mm256_fmadd_ps(va, load(x, j), _mm256_mul_ps(vb, load(y, j))));
+            store(
+                out,
+                j,
+                _mm256_fmadd_ps(va, load(x, j), _mm256_mul_ps(vb, load(y, j))),
+            );
             j += 8;
         }
         super::portable::lin2(&mut out[j..], a, &x[j..], b, &y[j..]);
@@ -753,7 +926,11 @@ mod avx2 {
         let vs = _mm256_set1_ps(s);
         let mut j = 0;
         while j + 8 <= n {
-            store(out, j, _mm256_mul_ps(_mm256_mul_ps(load(x, j), load(y, j)), vs));
+            store(
+                out,
+                j,
+                _mm256_mul_ps(_mm256_mul_ps(load(x, j), load(y, j)), vs),
+            );
             j += 8;
         }
         super::portable::mul_scaled(&mut out[j..], &x[j..], &y[j..], s);
@@ -818,7 +995,10 @@ mod avx2 {
         let mut acc = _mm256_setzero_ps();
         let mut j = 0;
         while j + 8 <= n {
-            acc = _mm256_add_ps(acc, _mm256_add_ps(load(x, j), _mm256_add_ps(load(y, j), load(z, j))));
+            acc = _mm256_add_ps(
+                acc,
+                _mm256_add_ps(load(x, j), _mm256_add_ps(load(y, j), load(z, j))),
+            );
             j += 8;
         }
         horizontal_sum(acc) + super::portable::sum3(&x[j..], &y[j..], &z[j..])
@@ -914,8 +1094,17 @@ mod avx2 {
     /// Eight-lane `exp`, same approximation as `portable::exp`.
     #[inline(always)]
     unsafe fn exp8(x: __m256) -> __m256 {
-        let c = [std::f32::consts::LN_2, 0.240_226_5, 0.055_504_1, 0.009_618_1, 0.001_333_4];
-        let clamped = _mm256_min_ps(_mm256_max_ps(x, _mm256_set1_ps(-40.0)), _mm256_set1_ps(40.0));
+        let c = [
+            std::f32::consts::LN_2,
+            0.240_226_5,
+            0.055_504_1,
+            0.009_618_1,
+            0.001_333_4,
+        ];
+        let clamped = _mm256_min_ps(
+            _mm256_max_ps(x, _mm256_set1_ps(-40.0)),
+            _mm256_set1_ps(40.0),
+        );
         let t = _mm256_mul_ps(clamped, _mm256_set1_ps(std::f32::consts::LOG2_E));
         let k = _mm256_floor_ps(t);
         let f = _mm256_sub_ps(t, k);
@@ -924,8 +1113,10 @@ mod avx2 {
             poly = _mm256_fmadd_ps(poly, f, _mm256_set1_ps(coefficient));
         }
         poly = _mm256_fmadd_ps(poly, f, _mm256_set1_ps(1.0));
-        let power =
-            _mm256_slli_epi32::<23>(_mm256_add_epi32(_mm256_cvtps_epi32(k), _mm256_set1_epi32(127)));
+        let power = _mm256_slli_epi32::<23>(_mm256_add_epi32(
+            _mm256_cvtps_epi32(k),
+            _mm256_set1_epi32(127),
+        ));
         _mm256_mul_ps(poly, _mm256_castsi256_ps(power))
     }
 
@@ -933,7 +1124,13 @@ mod avx2 {
         let n = x.len();
         let sign_mask = _mm256_set1_ps(-0.0);
         let one = _mm256_set1_ps(1.0);
-        let c = [0.254_829_6f32, -0.284_496_74, 1.421_413_7, -1.453_152, 1.061_405_4];
+        let c = [
+            0.254_829_6f32,
+            -0.284_496_74,
+            1.421_413_7,
+            -1.453_152,
+            1.061_405_4,
+        ];
         let mut j = 0;
         while j + 8 <= n {
             let v = load(x, j);
@@ -1001,7 +1198,14 @@ mod avx2 {
             c51 = _mm256_fmadd_ps(a5, w1, c51);
         }
         let mut tile = [[0.0f32; 16]; 6];
-        let rows = [(c00, c01), (c10, c11), (c20, c21), (c30, c31), (c40, c41), (c50, c51)];
+        let rows = [
+            (c00, c01),
+            (c10, c11),
+            (c20, c21),
+            (c30, c31),
+            (c40, c41),
+            (c50, c51),
+        ];
         for (target, (low, high)) in tile.iter_mut().zip(rows) {
             _mm256_storeu_ps(target.as_mut_ptr(), low);
             _mm256_storeu_ps(target.as_mut_ptr().add(8), high);
@@ -1020,8 +1224,13 @@ mod avx2 {
     ) -> [f32; 8] {
         let n = w.len();
         // Rows beyond `count` read `w` itself; their results are discarded.
-        let row =
-            |k: usize| if k < count { block.as_ptr().add(k * stride + at) } else { w.as_ptr() };
+        let row = |k: usize| {
+            if k < count {
+                block.as_ptr().add(k * stride + at)
+            } else {
+                w.as_ptr()
+            }
+        };
         let (p0, p1, p2, p3) = (row(0), row(1), row(2), row(3));
         let (p4, p5, p6, p7) = (row(4), row(5), row(6), row(7));
         let wp = w.as_ptr();
@@ -1081,7 +1290,10 @@ mod tests {
     struct Lcg(u64);
     impl Lcg {
         fn next(&mut self) -> f32 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((self.0 >> 40) as f32) / (1u64 << 24) as f32
         }
         fn vec(&mut self, n: usize) -> Vec<f32> {
@@ -1092,7 +1304,10 @@ mod tests {
     fn close(a: &[f32], b: &[f32]) {
         assert_eq!(a.len(), b.len());
         for (j, (p, q)) in a.iter().zip(b).enumerate() {
-            assert!((p - q).abs() <= 2e-4 * q.abs().max(1.0), "index {j}: {p} vs {q}");
+            assert!(
+                (p - q).abs() <= 2e-4 * q.abs().max(1.0),
+                "index {j}: {p} vs {q}"
+            );
         }
     }
 
@@ -1137,7 +1352,10 @@ mod tests {
             close(&got, &want);
 
             close(&[sum3(&x, &y, &z)], &[portable::sum3(&x, &y, &z)]);
-            close(&[weighted_max_sum(&x, &y, &z)], &[portable::weighted_max_sum(&x, &y, &z)]);
+            close(
+                &[weighted_max_sum(&x, &y, &z)],
+                &[portable::weighted_max_sum(&x, &y, &z)],
+            );
             close(&[dot(&x, &y)], &[portable::dot(&x, &y)]);
             close(&[dot3(&x, &y, &z)], &[portable::dot3(&x, &y, &z)]);
 
@@ -1159,7 +1377,12 @@ mod tests {
     #[test]
     fn matmul_and_gelu_match_reference() {
         let mut rng = Lcg(9);
-        for (rows, n_in, n_out) in [(1usize, 5usize, 3usize), (9, 24, 7), (40, 37, 11), (33, 64, 5)] {
+        for (rows, n_in, n_out) in [
+            (1usize, 5usize, 3usize),
+            (9, 24, 7),
+            (40, 37, 11),
+            (33, 64, 5),
+        ] {
             let a = rng.vec(rows * n_in);
             let w = rng.vec(n_out * n_in);
             let bias = rng.vec(n_out);
@@ -1169,14 +1392,25 @@ mod tests {
             for r in 0..rows {
                 for j in 0..n_out {
                     want[r * n_out + j] = bias[j]
-                        + (0..n_in).map(|k| a[r * n_in + k] * w[j * n_in + k]).sum::<f32>();
+                        + (0..n_in)
+                            .map(|k| a[r * n_in + k] * w[j * n_in + k])
+                            .sum::<f32>();
                 }
             }
             close(&got, &want);
             let mut data = vec![0.0f32; packed_len(n_in, n_out)];
             pack_weights(&w, n_in, n_out, &mut data);
             got.iter_mut().for_each(|v| *v = -1.0);
-            matmul_packed(&a, PackedWeights { n_in, n_out, data: &data }, &bias, &mut got);
+            matmul_packed(
+                &a,
+                PackedWeights {
+                    n_in,
+                    n_out,
+                    data: &data,
+                },
+                &bias,
+                &mut got,
+            );
             close(&got, &want);
         }
         // A wide case that crosses the column-block and super-block limits.
@@ -1186,7 +1420,16 @@ mod tests {
         matmul_bt(&a, &w, &bias, n_in, n_out, &mut want);
         let mut data = vec![0.0f32; packed_len(n_in, n_out)];
         pack_weights(&w, n_in, n_out, &mut data);
-        matmul_packed(&a, PackedWeights { n_in, n_out, data: &data }, &bias, &mut got);
+        matmul_packed(
+            &a,
+            PackedWeights {
+                n_in,
+                n_out,
+                data: &data,
+            },
+            &bias,
+            &mut got,
+        );
         close(&got, &want);
         let mut values: Vec<f32> = (0..203).map(|k| (k as f32 - 100.0) * 0.07).collect();
         // Reference values of the exact GELU from the error function.
@@ -1195,7 +1438,9 @@ mod tests {
             // erf by numerical integration of exp(-t^2), enough for a test.
             let steps = 2000;
             let h = z / steps as f64;
-            let integral: f64 = (0..steps).map(|k| (-((k as f64 + 0.5) * h).powi(2)).exp() * h).sum();
+            let integral: f64 = (0..steps)
+                .map(|k| (-((k as f64 + 0.5) * h).powi(2)).exp() * h)
+                .sum();
             (0.5 * x as f64 * (1.0 + 2.0 / std::f64::consts::PI.sqrt() * integral)) as f32
         };
         let want: Vec<f32> = values.iter().map(|&v| exact(v)).collect();

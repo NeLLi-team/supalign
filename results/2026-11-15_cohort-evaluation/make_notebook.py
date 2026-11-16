@@ -28,8 +28,14 @@ TEST = """## Held-out test split
 
 Every supalign setting that was chosen by looking at benchmark scores (guide
 distance, core size, number of core sequences per added sequence, which of two
-calibrations to use) was chosen on the dev split, 30% of the families. The
-table below uses only the other 70%."""
+calibrations to use, the vote of sequences that lack a region) was chosen on
+the dev split, 30% of the families. The table below uses only the other 70%."""
+
+RUNS_NOTE = """## Timed runs
+
+One record per supalign run: start time, source revision, hash of the timed
+binary and the cores it was pinned to. The four reference aligners were timed
+earlier on 2026-11-15 with the same driver, before these records existed."""
 
 CAPTION = """**Figure.** Mean sum-of-pairs score against summed wall time for each
 dataset (BAliBASE 218 families, HOMSTRAD 571, QuanTest2 151). One numbered
@@ -82,6 +88,8 @@ that completed all three datasets."""
 CELLS = [
     ("markdown", INTRO),
     ("code", SETUP),
+    ("markdown", RUNS_NOTE),
+    ("code", "ev.run_records()"),
     ("markdown", WHOLE),
     ("code", "ev.wide(ev.summary(rows))"),
     ("markdown", TEST),

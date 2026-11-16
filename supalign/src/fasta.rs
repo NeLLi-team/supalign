@@ -18,11 +18,15 @@ pub fn read_fasta(path: &Path) -> io::Result<Vec<Record>> {
     for line in text.lines() {
         let line = line.trim_end();
         if let Some(header) = line.strip_prefix('>') {
-            records.push(Record { header: header.to_string(), residues: Vec::new() });
+            records.push(Record {
+                header: header.to_string(),
+                residues: Vec::new(),
+            });
         } else if let Some(record) = records.last_mut() {
-            record
-                .residues
-                .extend(line.bytes().filter(|b| !b.is_ascii_whitespace() && !is_gap(*b)));
+            record.residues.extend(
+                line.bytes()
+                    .filter(|b| !b.is_ascii_whitespace() && !is_gap(*b)),
+            );
         } else if !line.trim().is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

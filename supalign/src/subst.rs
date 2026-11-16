@@ -50,7 +50,11 @@ pub fn blosum62_odds(temperature: f32) -> [[f32; NSYM]; NSYM] {
     let mut odds = [[0.0f32; NSYM]; NSYM];
     for a in 0..NSYM {
         for b in 0..NSYM {
-            let score = if a < 20 && b < 20 { BLOSUM62[a][b] as f32 } else { UNKNOWN_SCORE };
+            let score = if a < 20 && b < 20 {
+                BLOSUM62[a][b] as f32
+            } else {
+                UNKNOWN_SCORE
+            };
             odds[a][b] = (score * std::f32::consts::LN_2 / (2.0 * temperature)).exp();
         }
     }
@@ -63,9 +67,9 @@ mod tests {
 
     #[test]
     fn blosum62_is_symmetric_with_known_entries() {
-        for a in 0..20 {
-            for b in 0..20 {
-                assert_eq!(BLOSUM62[a][b], BLOSUM62[b][a], "asymmetric at {a},{b}");
+        for (a, row) in BLOSUM62.iter().enumerate() {
+            for (b, &score) in row.iter().enumerate() {
+                assert_eq!(score, BLOSUM62[b][a], "asymmetric at {a},{b}");
             }
         }
         let code = |c: u8| encode(&[c])[0] as usize;
@@ -75,8 +79,10 @@ mod tests {
         assert_eq!(BLOSUM62[code(b'F')][code(b'Y')], 3);
         assert_eq!(BLOSUM62[code(b'D')][code(b'L')], -4);
         // The row sums of the standard matrix, a transcription check.
-        let sums: Vec<i32> =
-            BLOSUM62.iter().map(|row| row.iter().map(|&v| v as i32).sum()).collect();
+        let sums: Vec<i32> = BLOSUM62
+            .iter()
+            .map(|row| row.iter().map(|&v| v as i32).sum())
+            .collect();
         assert_eq!(sums.iter().sum::<i32>(), -426);
     }
 

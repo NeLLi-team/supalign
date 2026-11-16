@@ -17,7 +17,11 @@ pub struct Group {
 
 impl Group {
     pub fn leaf(seq: usize, len: usize) -> Self {
-        Self { members: vec![seq], cols: vec![(0..len as u32).collect()], ncols: len }
+        Self {
+            members: vec![seq],
+            cols: vec![(0..len as u32).collect()],
+            ncols: len,
+        }
     }
 }
 
@@ -37,7 +41,14 @@ pub fn progressive(
     settings: MergeSettings,
 ) -> Group {
     let n = tree.n;
-    build(n + tree.merges.len() - 1, tree, table, weights, lens, settings)
+    build(
+        n + tree.merges.len() - 1,
+        tree,
+        table,
+        weights,
+        lens,
+        settings,
+    )
 }
 
 fn build(
@@ -120,7 +131,11 @@ fn restrict(group: &Group, keep: impl Fn(usize) -> bool) -> Group {
         .filter(|(seq, _)| keep(**seq))
         .map(|(_, cols)| cols.iter().map(|&c| index[c as usize]).collect())
         .collect();
-    Group { members, cols, ncols }
+    Group {
+        members,
+        cols,
+        ncols,
+    }
 }
 
 /// Merge two groups into one alignment.
@@ -298,7 +313,11 @@ fn apply_steps(
     let remap = |cols: &Vec<u32>, map: &[u32]| cols.iter().map(|&c| map[c as usize]).collect();
     let mut cols: Vec<Vec<u32>> = a.cols.iter().map(|c| remap(c, &map_a)).collect();
     cols.extend(b.cols.iter().map(|c| remap(c, &map_b)));
-    Group { members, cols, ncols: col as usize }
+    Group {
+        members,
+        cols,
+        ncols: col as usize,
+    }
 }
 
 /// Align one sequence to existing columns. `support` is row-major

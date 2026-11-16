@@ -26,7 +26,11 @@ pub struct PairRef {
 /// Read the reference file.
 pub fn read_refs(path: &Path) -> io::Result<Vec<PairRef>> {
     let parse = |field: &str| -> Vec<u32> {
-        field.split(',').filter(|s| !s.is_empty()).map(|s| s.parse().unwrap_or(0)).collect()
+        field
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse().unwrap_or(0))
+            .collect()
     };
     Ok(fs::read_to_string(path)?
         .lines()
@@ -35,7 +39,10 @@ pub fn read_refs(path: &Path) -> io::Result<Vec<PairRef>> {
             let mut fields = line.split('\t');
             let i = parse(fields.next().unwrap_or(""));
             let j = parse(fields.next().unwrap_or(""));
-            let close = parse(fields.next().unwrap_or("")).iter().map(|&v| v != 0).collect();
+            let close = parse(fields.next().unwrap_or(""))
+                .iter()
+                .map(|&v| v != 0)
+                .collect();
             PairRef { i, j, close }
         })
         .collect())
@@ -87,11 +94,21 @@ pub fn run(
     refs: &[PairRef],
     params: &Params,
 ) -> String {
-    assert_eq!(records.len(), 2 * refs.len(), "need two sequences per reference line");
+    assert_eq!(
+        records.len(),
+        2 * refs.len(),
+        "need two sequences per reference line"
+    );
     let codes: Vec<Vec<u8>> = records.iter().map(|r| encode(&r.residues)).collect();
-    let dense = Params { cutoff: FLOOR as f32, row_cap: usize::MAX, ..params.clone() };
+    let dense = Params {
+        cutoff: FLOOR as f32,
+        row_cap: usize::MAX,
+        ..params.clone()
+    };
     let scorer = Scorer::new(&codes, &dense, embeddings);
-    let merge = MergeSettings { min_support: params.min_support };
+    let merge = MergeSettings {
+        min_support: params.min_support,
+    };
     let totals = refs
         .par_iter()
         .enumerate()
@@ -116,8 +133,7 @@ pub fn run(
             };
             let mut partner_x = vec![None; len_x];
             let mut aligned_y = vec![false; len_y];
-            for ((&i, &j), &close) in reference.i.iter().zip(&reference.j).zip(&reference.close)
-            {
+            for ((&i, &j), &close) in reference.i.iter().zip(&reference.j).zip(&reference.close) {
                 partner_x[i as usize] = Some((j, close));
                 aligned_y[j as usize] = true;
                 let p = dense_post[i as usize * len_y + j as usize] as f64;
@@ -166,8 +182,8 @@ pub fn run(
     let f1 = 2.0 * precision * recall / (precision + recall).max(1e-12);
     // Brier score over all residue pairs, per reference pair: 0 is perfect,
     // 1 is what an empty posterior gets.
-    let brier = (totals.squared - 2.0 * totals.true_mass + totals.reference)
-        / totals.reference.max(1.0);
+    let brier =
+        (totals.squared - 2.0 * totals.true_mass + totals.reference) / totals.reference.max(1.0);
     format!(
         "pairs={} brier={:.5} logloss={:.5} match_ll={:.5} null_ll={:.5} precision={:.4} \
          recall={:.4} f1={:.4}",
