@@ -92,7 +92,7 @@ impl Default for Params {
             large_t_ext: 0.995,
             large_t_long: 0.0,
             core_pick: 2,
-            add_hubs: 16,
+            add_hubs: 14,
             abstain: true,
             absent_vote: 1.0,
             core_absent_vote: 0.0,
