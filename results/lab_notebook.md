@@ -164,4 +164,9 @@ Commands and versions are in `tasks/METHODS.md`.
   because it scored best there; it scored best because the first reference
   sequence was always a core member. The consistency step for added
   sequences blurred the votes; direct votes are better in every mode.
-- Next check: rerun of the student and the teacher on CPU with 0.1.1.
+- Follow-up the same day: the student and the teacher on CPU were re-timed
+  with 0.1.1 (student on QuanTest2 SP 0.821, TC 0.727 in 3,644 s; before
+  0.812, 0.714 in 3,847 s). Every supalign row of the cohort tables now comes
+  from the 0.1.1 binary.
+- Next check: shuffled-order runs for the student mode and the external
+  benchmarks.

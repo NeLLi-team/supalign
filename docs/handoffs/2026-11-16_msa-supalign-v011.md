@@ -49,7 +49,8 @@ removal", "Fourth round of timed runs").
   for order-independence checks through `bench/evalmsa.py run`.
 - Timed reruns with 0.1.1: default, `--fast` and teacher with GPU
   embeddings on the cohort and the external sets; paired timings against
-  FAMSA and a local PlaitMSA build. Student and teacher on CPU: see Gotchas.
+  FAMSA and a local PlaitMSA build; then the student and the teacher on CPU
+  (student on QuanTest2: SP 0.821, TC 0.727 in 3,644 s).
 - Arena-style figures and cards regenerated from commit `82f46ac`; code
   overlap recomputed; README, wiki page, design, methods and summary updated.
 
@@ -83,7 +84,7 @@ removal", "Fourth round of timed runs").
 | Farthest-first stays for model modes | QuanTest2 dev SP 0.886 against 0.876 for representatives; order-independent already |
 | Direct votes replace the consistency step for added sequences | QuanTest2 dev: 0.802 against 0.794 without a model in 39 s against 64 s; 0.886 against 0.877 with teacher embeddings |
 | Default keeps 14 core sequences per added sequence and a whole-input limit of 150 | More hubs or a larger core gave SP 0.797 to 0.805 (flat); a lower limit halves the BAliBASE time but costs 0.003 TC |
-| Push 0.1.1 before the student and CPU-teacher rows are re-timed | The correction should not wait two hours; the README names the binary of these rows |
+| Push 0.1.1 before the student and CPU-teacher rows were re-timed, then update them | The correction should not wait two hours; a second push replaced the two rows |
 
 ## Knowledge Capture
 
@@ -100,13 +101,10 @@ removal", "Fourth round of timed runs").
 - Never use cores 24-31, their siblings 56-63, or GPU 2: the ARIES benchmark
   of `nelli-bio-bench` runs there. That directory is read-only for this
   project.
-- The rows "supalign student (CPU)" and "supalign teacher (CPU)" of the
-  cohort tables come from the binary of commit `8eb9a0f` until their reruns
-  with 0.1.1 are copied into `work/runs/` (drivers started 09:50 UTC, logs
-  `work/logs/rerun-v011-student.log` and `rerun-v011-teacher-cpu.log`; they
-  ran side by side on cores 8-15 and 16-23). After they finish: run
-  `evalsummary.py`, `extsummary.py`, both `make_notebook.py` and `nbconvert`,
-  check the prose that quotes these rows, and update the provenance text.
+- The student and the teacher on CPU were re-timed with 0.1.1 side by side
+  on cores 8-15 and 16-23; their times include that mutual load. The external
+  student row keeps the SABRE and PREFAB 4 runs of commit `8eb9a0f` (no set
+  above 64 sequences; identical alignments) and has OXBench from 0.1.1.
 - `bench/try.sh` uses cores 0-19 and must not run during a timed run.
 - The design cards print the model id that the session reported ("gpt-6");
   the sessions were started with `-m gpt-6-astra`.
@@ -116,15 +114,15 @@ removal", "Fourth round of timed runs").
 ## Moving Forward
 
 ### Next Steps
-1. Copy in the reruns of the student and CPU-teacher rows (see Gotchas) and
-   push the updated tables.
-2. Chef decides whether to attach the model files to a GitHub release, which
+1. Chef decides whether to attach the model files to a GitHub release, which
    license applies, and whether to submit the no-model mode to the arena.
-3. If the work continues: the no-model mode is still 0.01 to 0.03 below the
+2. If the work continues: the no-model mode is still 0.01 to 0.03 below the
    shipped scores of the classical consistency tools on PREFAB 4; a
    partition-function or local pair model and a profile pass are untested.
    For the GPU teacher, `torch.compile` gave 1.46 times the throughput on one
    family and needs a test with varying batch shapes.
+3. Run the shuffled-order check also for the student mode and the external
+   benchmarks.
 
 ### Blockers
 - None. A release with model files and an arena submission wait for Chef's

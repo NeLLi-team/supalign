@@ -29,10 +29,9 @@ page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
   0.999998).
 - Random inputs give valid alignments (720 cases in 6 modes for the first
   build; 120 cases in the two no-model modes for 0.1.0 and for 0.1.1).
-- The two no-model modes and the teacher mode with GPU embeddings were timed
-  with the 0.1.1 binary of commit `82f46ac`; the run records in the two
-  notebooks name the binary of every row (`tasks/METHODS.md`, "Fourth round
-  of timed runs").
+- Every supalign row of the cohort tables was timed with the 0.1.1 binary of
+  commit `82f46ac`; the run records in the two notebooks name the binary of
+  every row (`tasks/METHODS.md`, "Fourth round of timed runs").
 - The core is no longer chosen by input position. With one fixed shuffled
   order, mean scores differ by at most 0.001 from the original order (both
   no-model modes on QuanTest2 and on the dev families of BAliBASE and

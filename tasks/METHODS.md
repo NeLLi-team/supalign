@@ -711,11 +711,18 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
     94.8 s against 61.2 s.
   - BAliBASE (218 families), PlaitMSA (local build, see the third round)
     against the no-model default: 89.4 s against 76.5 s.
-- Student and teacher on CPU: not part of this pass. Their cohort rows come
-  from the binary of commit `8eb9a0f` (first round), which for inputs above
-  64 sequences still used the consistency step when adding sequences. Reruns
-  with 0.1.1 were started at 09:50 UTC, side by side on cores 8-15 (student)
-  and 16-23 (teacher on CPU).
+- Student and teacher on CPU: rerun with the same binary from 09:50 UTC,
+  side by side on cores 8-15 (student, all three datasets, 72 minutes) and
+  16-23 (teacher on CPU, BAliBASE and HOMSTRAD, 118 minutes), so each ran
+  beside one other heavy job. Student 0.897 / 0.625 in 542 s, 0.873 / 0.814
+  in 90 s, 0.821 / 0.727 in 3,644 s (QuanTest2 before: 0.812 / 0.714 in
+  3,847 s). Teacher on CPU 0.915 / 0.679 in 5,913 s and 0.912 / 0.858 in
+  1,180 s. With these, every supalign row of the cohort tables comes from
+  the 0.1.1 binary. External student row: OXBench rerun with 0.1.1
+  (`extbench.py run --benches ox --rerun`, 83 s; scores unchanged to three
+  decimals); SABRE and PREFAB 4 keep the runs of commit `8eb9a0f`, because
+  no set there exceeds 64 sequences and model modes align such inputs
+  identically in both builds.
 - Checks of the 0.1.1 build: 37 unit tests and one command-line test;
   `cargo clippy --release --all-targets` without warnings; random-input
   check, 120 cases in the default and the `--fast` mode, no invalid output;

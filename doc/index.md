@@ -61,17 +61,15 @@ sequences). SP and TC are means over families on reference core columns; a
 failed family scores zero. Time is the summed wall time at 8 threads, one
 process call per family. Rows from "ARIES" down were measured by the
 `nelli-bio-bench` campaign on the same host; the other rows were timed here.
-The rows "supalign student (CPU)" and "supalign teacher (CPU)" come from an
-earlier build (commit `8eb9a0f`), which for inputs above 64 sequences still
-added sequences through a consistency step that 0.1.1 removed; the other
-supalign rows are from version 0.1.1.
+All supalign rows come from the 0.1.1 binary; the student and the teacher on
+CPU were timed side by side on two sets of eight cores.
 
 <!-- results-all:start -->
 | Tool | BAliBASE SP | TC | time (s) | HOMSTRAD SP | TC | time (s) | QuanTest2 SP | TC | time (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | supalign teacher (GPU embeddings) | 0.915 | 0.679 | 97 | 0.912 | 0.858 | 17 | 0.866 | 0.783 | 588 |
-| supalign teacher (CPU) | 0.915 | 0.679 | 6357 | 0.912 | 0.858 | 1227 | n/a | n/a | n/a |
-| supalign student (CPU) | 0.897 | 0.625 | 533 | 0.873 | 0.814 | 88 | 0.812 | 0.714 | 3847 |
+| supalign teacher (CPU) | 0.915 | 0.679 | 5913 | 0.912 | 0.858 | 1180 | n/a | n/a | n/a |
+| supalign student (CPU) | 0.897 | 0.625 | 542 | 0.873 | 0.814 | 90 | 0.821 | 0.727 | 3644 |
 | supalign, no model | 0.884 | 0.617 | 75 | 0.859 | 0.797 | 3 | 0.805 | 0.708 | 61 |
 | supalign --fast, no model | 0.871 | 0.582 | 15 | 0.851 | 0.789 | 3 | 0.796 | 0.700 | 39 |
 | MSAProbs 0.9.7 | 0.878 | 0.611 | 862 | 0.849 | 0.785 | 17 | n/a | n/a | n/a |
@@ -94,8 +92,8 @@ the families. On the other 70%:
 | Tool | BAliBASE SP | TC | time (s) | HOMSTRAD SP | TC | time (s) | QuanTest2 SP | TC | time (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | supalign teacher (GPU embeddings) | 0.915 | 0.682 | 57 | 0.917 | 0.868 | 12 | 0.857 | 0.772 | 409 |
-| supalign teacher (CPU) | 0.915 | 0.682 | 3829 | 0.917 | 0.868 | 831 | n/a | n/a | n/a |
-| supalign student (CPU) | 0.896 | 0.621 | 317 | 0.877 | 0.822 | 59 | 0.811 | 0.715 | 2666 |
+| supalign teacher (CPU) | 0.915 | 0.682 | 3533 | 0.917 | 0.868 | 799 | n/a | n/a | n/a |
+| supalign student (CPU) | 0.896 | 0.622 | 326 | 0.877 | 0.822 | 61 | 0.820 | 0.728 | 2537 |
 | supalign, no model | 0.881 | 0.601 | 40 | 0.861 | 0.803 | 2 | 0.806 | 0.713 | 43 |
 | supalign --fast, no model | 0.867 | 0.568 | 9 | 0.852 | 0.794 | 2 | 0.798 | 0.705 | 28 |
 | MSAProbs 0.9.7 | 0.876 | 0.610 | 469 | 0.850 | 0.791 | 10 | n/a | n/a | n/a |
@@ -124,11 +122,11 @@ The student mode runs on CPU alone. Its mean SP is higher than that of every
 tool without a language model on all three datasets. On the test split its SP
 is significantly lower than that of ARIES on HOMSTRAD (difference 0.027,
 p = 3.4e-10); the differences on BAliBASE and QuanTest2 are not significant
-(p = 0.12 and 0.56). The student mode is slow on large families: QuanTest2
-takes 3,847 s, because the binary embeds 1,000 sequences per family on CPU.
+(p = 0.11 and 0.85). The student mode is slow on large families: QuanTest2
+takes 3,644 s, because the binary embeds 1,000 sequences per family on CPU.
 The teacher also runs on CPU inside the binary. Its scores then equal those
 of the GPU path to three decimals (BAliBASE SP 0.915 and TC 0.679, HOMSTRAD
-0.912 and 0.858), but it takes 6,357 s on BAliBASE and 1,227 s on HOMSTRAD.
+0.912 and 0.858), but it takes 5,913 s on BAliBASE and 1,180 s on HOMSTRAD.
 
 The default no-model mode combines two pair models (BLOSUM62 and Gonnet 250)
 and has the highest mean SP of the tools without a language model on each
@@ -208,9 +206,10 @@ mode of supalign also use one GPU.
 No supalign setting was chosen on SABRE (423 sets, from SABmark 1.65), OXBench
 (395 sets) or PREFAB 4 (1,681 sets). Q is the fraction of reference residue
 pairs that an alignment reproduces and TC the fraction of reference columns;
-both are means over the sets of a benchmark. The student row comes from the
-earlier build (commit `8eb9a0f`); it differs from 0.1.1 only on the four
-OXBench sets with more than 64 sequences. "Shipped scores" are per-set
+both are means over the sets of a benchmark. The student row on SABRE and
+PREFAB 4 comes from the build of commit `8eb9a0f`; no set there has more
+than 64 sequences, and for such inputs that build and 0.1.1 give the same
+alignments in model modes. OXBench was run again with 0.1.1. "Shipped scores" are per-set
 scores of older aligners that come with the benchmark collection; MSAProbs and
 ProbCons were run here on SABRE and OXBench only.
 
