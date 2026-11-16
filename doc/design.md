@@ -30,7 +30,8 @@ Two encoders produce the vectors:
   structural alignment loss of the teacher.
 
 Both run inside the binary on CPU (`src/encoder.rs`). The teacher can also run
-on a GPU through `ml/embed_server.py`.
+on a GPU: `ml/embed_server.py` keeps it loaded, and the binary sends it one
+request per input (`--embed-server`).
 
 Training data exclude detectable homologs of the benchmark proteins: every CATH superfamily
 with an MMseqs2 hit (E-value at most 0.01) to any benchmark sequence was
@@ -57,11 +58,18 @@ One scale per row keeps about 38 orders of magnitude inside a row. That is
 not enough when a pair has two strong alignments that cannot lie on one path,
 such as swapped domains or some repeat arrangements: the alignment that
 starts later is lost. Two identities detect this: the partition function from
-the forward pass equals the one from the backward pass, and the expected
-number of aligned pairs is at least one. When either fails, the pair is
-recomputed in double precision, and if that fails too, in log space. On
-BAliBASE 1.2% of the pairs take the double-precision path and 0.01% the
-log-space path.
+the forward pass equals the one from the backward pass, and the
+posterior probabilities of the places a residue can be in (matched, in a gap,
+before the aligned core, after it) sum to one in every row. Each of these is
+a product of a forward and a backward value, so a row in which the two passes
+kept different alignments sums to less. When a test fails by more than 2%,
+the pair is recomputed in double precision, and if that fails too, in log
+space. On BAliBASE about 1.2% of the pairs take the double-precision path
+and 0.01% the log-space path.
+
+The first row of the forward pass is not scaled yet, so the settings are
+limited to a range in which a flank weight times an emission cannot
+underflow there (`pairhmm::EMISSION_RANGE`).
 
 ## 3. Consistency
 
@@ -96,12 +104,13 @@ its columns afterwards.
 
 Above 64 sequences, supalign aligns a core of 64 sequences with the full
 pipeline and then adds every other sequence (`src/pipeline.rs`). The core is
-chosen farthest-first on the mean residue vector of each sequence, among
-sequences at least three quarters as long as the median. An added sequence is
+chosen among sequences at least three quarters as long as the median: with a
+model, farthest-first on the mean residue vector of each sequence; without a
+model, evenly spaced in input order. An added sequence is
 compared with its 24 nearest core sequences; its posteriors go through one
 consistency step with the core's matrices and are summed per core column; a
-dynamic programme then places its residues in core columns. Residues without
-a column go to insert columns.
+dynamic programme over the columns that received support then places its
+residues. Residues without a column go to insert columns.
 
 ## What was tried and dropped
 

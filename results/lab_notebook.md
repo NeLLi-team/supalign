@@ -1,3 +1,100 @@
 # Lab notebook
 
-Add dated entries with the goal, command or driver, QC result, interpretation, and next check.
+Dated entries: goal, driver or command, QC result, interpretation, next check.
+Commands and versions are in `tasks/METHODS.md`.
+
+## 2026-11-15, survey
+
+- Goal: learn which alignment methods work on the arena leaderboard and why.
+- Did: read the MSA leaderboard and the ARIES comparison in `nelli-bio-bench`,
+  the code of 25 aligners in the biocode-arena organization, ARIES, and the
+  literature (`tasks/polars-dovmed-runs/20261115-msa-plm/`, `-msa-fast/`).
+- Result: every strong tool uses posterior consistency with a substitution
+  matrix; ARIES uses language-model similarity without consistency and is
+  slow. No tool combines learned residue scores, consistency and compiled
+  code (`doc/survey.md`).
+- Next: build that combination.
+
+## 2026-11-15, harness and engine
+
+- Goal: a scorer and runner that reproduce the published numbers, and a
+  posterior-consistency engine in Rust.
+- Did: `bench/msascore.py`, `bench/evalmsa.py` (dev split 30%, test split
+  70%), `supalign/` (pair model, consistency, guide tree, progressive stage,
+  core-and-add mode for large inputs).
+- QC: the scorer reproduces the upstream per-family table exactly for three
+  tools. A build problem hid AVX2 and FMA; fixed in
+  `supalign/.cargo/config.toml`.
+- Result: without a model the engine is at the level of the best classical
+  tools and several times faster.
+
+## 2026-11-15, teacher and student
+
+- Goal: residue scores trained for structural alignment.
+- Did: 15,162 CATH domain pairs aligned by TM-align, without superfamilies
+  that hit a benchmark sequence; teacher head on frozen ESM-2 650M; student
+  ESM-2 35M distilled on 104,642 Swiss-Prot sequences; both run natively in
+  the binary.
+- QC: validation top-1 0.70 (teacher) and 0.59 (student) on held-out
+  superfamilies; Rust and PyTorch embeddings agree (cosine 0.99995 and
+  0.999998).
+- Result: teacher scores raise dev-split accuracy on all three datasets.
+  A 2.4M-parameter convolutional student and ESM-2 8M were too weak.
+
+## 2026-11-15, two independent reviews
+
+- Goal: find defects before the final measurement.
+- Did: two read-only reviews by the other model family
+  (`tasks/reviews/codex-review-1.result.txt`, `-2.result.txt`).
+- Result, review 1: one scale factor per row lost an alignment that starts
+  after another, non-collinear one (1.2% of BAliBASE pairs). Fixed with
+  exact checks and fallbacks to double precision and log space. Exact
+  posteriors changed domain-shuffled families in both directions; the vote of
+  sequences that lack a region was then set per mode on the dev split.
+- Result, review 2: the checks missed a symmetric case. Reproduced by a test
+  and fixed with a test of every row. Eight smaller findings fixed.
+- Interpretation: all timed runs made before the last fix are void and were
+  repeated.
+
+## 2026-11-16 UTC, final cohort evaluation
+
+- Goal: measure every supalign mode with one reviewed binary.
+- Driver: `results/2026-11-15_cohort-evaluation/runall` (commit `8eb9a0f`,
+  binary SHA-256 `1a2e4c5e9f199183...`), three chains on separate 8-core
+  groups; records in `work/runs/final-*/provenance.json`.
+- QC: 940 of 940 families valid in every mode; no failure. The scores of the
+  no-model and teacher modes equal those of the previous commit to four
+  decimals, except QuanTest2 SP in teacher mode (0.8611 against 0.8602).
+  The cause was not examined; the row test can send more pairs to the exact
+  routines.
+- Result: `evaluation.ipynb`. Teacher mode: highest mean SP and TC on all
+  three datasets. `--fast`: fastest tool on all three. Student mode: above
+  every tool without a language model in mean SP; slow on QuanTest2.
+- Interpretation: learned residue scores inside the consistency pipeline give
+  the gain; the pipeline alone is at the level of the classical tools.
+
+## 2026-11-16 UTC, external benchmarks
+
+- Goal: test the result on benchmarks that took no part in any setting.
+- Driver: `results/2026-11-15_external-sets/runall`; SABRE 423 sets, OXBench
+  395, PREFAB 4 1,681 (bench 1.0 collection, checksum in `tasks/METHODS.md`).
+- QC: the scorer agrees with the shipped `qscore` values on 579 of 580 sets
+  where MAFFT 7.526 and the shipped MAFFT 6.603 reach the same Q. 526 of
+  2,499 sets have a detectable homolog among the training superfamilies and
+  are reported separately.
+- Result: `external.ipynb`. Teacher mode scores highest on all three
+  benchmarks, also on the sets without a training homolog (SABRE Q 0.848
+  against 0.682 for the best older tool). The default no-model mode is at
+  the level of Clustal Omega and below MAFFT and ProbCons on SABRE and
+  PREFAB 4.
+- Interpretation: the gain of the teacher mode carries over. The no-model
+  settings, chosen on the cohort, do not make the pipeline better than the
+  classical consistency tools on trimmed, distantly related domains.
+- Next check: none planned; proposals are in `doc/index.md`.
+
+## 2026-11-16 UTC, third review and input guards
+
+- Review 3 found that extreme inputs can underflow in the first, unscaled
+  row. Commit `b6b09b5` bounds settings and embedding scores. The guarded
+  build gives byte-identical alignments on all 940 families without a model
+  and on 879 families with stored teacher embeddings.

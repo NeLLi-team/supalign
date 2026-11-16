@@ -120,8 +120,8 @@ away from cores 24-31 and 56-63, which a separate timing benchmark uses.
      (`ResidueEncoder.hidden_states(reduce=...)`). Check: BAliBASE-BB40007
      (sequences up to 2,303 residues), mean cosine 0.999996, minimum 0.9997.
   3. Header validation of model and embedding files. 4. `pack` onto its own
-     input. 5. Empty sequences, embedding mismatches and bad settings are
-     errors, not panics (`Params::validate`). 6. Timeouts kill the process
+     input. 5. Empty sequences become gap rows; embedding mismatches and bad
+     settings are errors, not panics (`Params::validate`). 6. Timeouts kill the process
      group. 7. A failed or timed-out run scores zero. 8. B, Z, U and O are read
      as X in both implementations. 9. Minimum Rust version 1.82.
 - Consequence of fix 1: exact posteriors choose the strongest of two
@@ -135,20 +135,169 @@ away from cores 24-31 and 56-63, which a separate timing benchmark uses.
   top-1 (0.590) may be optimistic. Benchmark results are unaffected, because
   the corpus excludes benchmark homologs.
 
+## Second independent review (2026-11-16 UTC)
+
+- Same command with `tasks/reviews/review-prompt-2.txt`, scope: the changes of
+  commits `409fb91` and `b0b1e95`; report in
+  `tasks/reviews/codex-review-2.result.txt`. No blocker, seven major and two
+  minor findings, from static reading. All were checked and fixed in commit
+  `8eb9a0f`:
+  1. Both posterior checks can pass after a loss: two equally likely
+     alignments that cannot share a path, between anchors that both contain.
+     Reproduced as a failing test (`shared_anchors_do_not_hide_a_lost_alternative`).
+     Fix: the posterior probabilities of the four places of a residue
+     (matched, in a gap, before the core, after it) must sum to one in every
+     row within 2%, and the two partition functions must agree within 0.02.
+     The gap term uses forward gap rows that the backward pass recomputes from
+     stored rows, 8 rows at a time, only for rows that the other terms leave
+     open. Cost on five families: 0 to 8% of wall time; alignments of 14
+     compared runs (7 families, 2 modes) unchanged.
+  2. Temporary files: `pack` and the server client now use names with the
+     process id and refuse an existing file.
+  3. The server client refuses paths with a tab or a line break.
+  4. Settings are validated as stored: `direct` must be positive, values
+     that are infinite in single precision are refused, and a consistency
+     denominator of zero gives no entry.
+  5. The embedding server keeps running when a client goes away (checked:
+     three abandoned requests, then a normal one). Not fixed: the server
+     finishes an abandoned request before it takes the next one.
+  6. A run writes a `running` record before it starts; a run without an `ok`
+     record scores zero; `bench/timed_run.sh` stops when the runner fails.
+  7. Summaries and paired tests use the families of the cohort manifest; a
+     result that is not `ok` scores zero; an unfinished dataset is not
+     compared.
+  8. The drivers hash the staged copy of the binary, not the build output,
+     and record the hashes of the model files.
+  9. Two statements corrected (core selection without a model; empty
+     sequences).
+- Third review (narrow: the row test and the fixes of `8eb9a0f`), report in
+  `tasks/reviews/codex-review-3.result.txt`: no blocker, four major and two
+  minor findings, from static reading; no defect found in the indexing,
+  checkpoints, scale factors or buffers of the row test. Status:
+  1. Absolute underflow in the first row with extreme inputs (emission odds
+     near 2^-56 with a flank weight of 2^-70): fixed after the timed runs by
+     bounding emission odds and settings (see "Guards added after the timed
+     runs").
+  2. A server-side temporary file could replace an input of that exact name:
+     fixed, the file is created exclusively.
+  3. A failed run without an output lost its recorded time in the score
+     table: fixed. 5. An interrupted run counted as finished in summaries:
+     fixed. 6. The external runner reused a record whose output was gone: fixed.
+  4. Not fixed: the embedding server finishes an abandoned request before it
+     takes the next one.
+  Its residual concern about the hit limit of the homology searches
+  (`--max-seqs 1000`) does not apply: no query reached the limit (at most 172
+  hits per cohort query and 175 per external query).
+- Residual from that review, not fixed: model and embedding files are not
+  checked for non-finite values; the interpolation error of the log-space
+  routine (at most 7.6e-6 per addition) can add up over long pairs.
+- Literature check for the results context: `tasks/polars-dovmed-runs/
+  20261115-msa-context/` (bioRxiv and PMC 2024 onward, query on SABmark,
+  PREFAB, OXBench, HOMSTRAD, BAliBASE and QuanTest2 with language-model
+  terms). The first 30 hits held no aligner evaluation that the survey
+  (`doc/survey.md`) does not already cite.
+
+## Result pages
+
+- `doc/index.md` and the results section of `README.md` were written with the
+  `academic-writing` and `stop-slop` skills (concise scientific prose; limits
+  beside the results they qualify; proposals apart from results).
+- Editorial review by Astra (Codex CLI, read-only; prompt
+  `tasks/reviews/prose-review-prompt.txt`, report
+  `tasks/reviews/prose-review.result.txt`): six findings, all applied
+  ("not significant" in place of "equal"; "may have increased wall times" in
+  place of "upper bounds"; the external comparison as a list with named
+  comparators; the scope of the timing sentence; a definition for the
+  validation measure; one name per mode).
+- Tables in both files are written by `evalsummary.py` and `extsummary.py`
+  (`python evalsummary.py`, `python extsummary.py`), not by hand. Numbers in
+  the prose were checked against these tables and the notebooks.
+- Render check: `pixi run -e docs wiki` (`mkdocs build --strict`) passes; the
+  figure was viewed in colour and in greyscale.
+
 ## Timed evaluation
 
 - `results/2026-11-15_cohort-evaluation/runall`: one process call per family,
   8 threads, pinned cores, inputs and outputs on a RAM disk (the scratch disk
   was saturated; reading and writing there added about 0.4 s per family).
-  Stages ran on separate 8-core groups that share no cache: baselines on 8-15,
-  CPU teacher on 0-7, fast, GPU teacher and student on 16-23.
+- Final supalign runs (2026-11-16 03:38 UTC onward): binary built from commit
+  `8eb9a0f` (SHA-256 `1a2e4c5e9f199183...`), copied to the RAM disk under a
+  name that holds its hash. Three chains ran at the same time on separate
+  8-core groups: no model, `--fast` and GPU teacher on cores 8-15; CPU teacher
+  on 0-7; student on 16-23. Each run writes `work/runs/<label>/provenance.json`
+  (start, revision, binary hash, cores); the notebook prints these records.
+  Other work on the host ran at the same time (the two other chains, a
+  separate benchmark on cores 24-31), which may have increased wall times.
+- Reference aligners (MAFFT, Clustal Omega, FAMSA, Kalign): timed earlier on
+  2026-11-15 with the same driver on cores 8-15, before the run records
+  existed; versions are in `provenance.txt` and `pixi.lock`.
 - GPU teacher: the embedding server (GPU 0, pinned to the same 8 cores) is
-  started before the timer; each family pays one embedding request plus the
-  alignment. Loading the model, about 10 s, is paid once, not per family.
+  started before the timer; the binary sends one request per family
+  (`--embed-server`) and aligns. Loading the model, about 10 s, is paid once,
+  not per family.
 - MAFFT here against the nelli-bio-bench table: BAliBASE 483 s against 451 s,
   HOMSTRAD 95 s against 92 s, identical scores. Timings of the two harnesses
   agree within 7%, so tools from that table (ARIES, PlaitMSA, Column Accord,
   PosteriorWeaveGPU, pmsa, MUSCLE) are compared without re-running them.
+- Earlier timed runs of the same day used binaries with the row-scaling
+  defect (see the first review), without the server client, or without the
+  row test of the second review; their numbers are not reported.
+- Changes between commits `409fb91` and `b0b1e95` that touch outputs: the add stage of large
+  families runs its dynamic programme on supported columns only. In 21
+  compared runs (7 families, 3 modes) 20 outputs were byte-identical and one
+  differed in the column of one residue with negligible support. Speed:
+  the server client takes 4.0 s instead of 7.2 s for 100 small families;
+  reading the embeddings of a 1,000-sequence family takes 0.11 s instead of
+  0.55 s.
+- Random-input check of the final binary (`8eb9a0f`): 120 generated inputs (1 to 130
+  sequences, lengths 0 to about 400, non-standard and lower-case letters) in
+  6 modes (no model, `--fast`, core of 4, student, server client, server
+  client with core of 4): 720 valid alignments, no failure.
+
+## Guards added after the timed runs
+
+- Commit `b6b09b5` bounds the inputs of the pair model (third review,
+  finding 1): `t_open` at least 1e-6, `temp` at least 0.25, `sub_mix` at most
+  4, match logits of an embedding model at most 20 in absolute value, and
+  residue vectors read from a file must be finite unit vectors. With these
+  bounds a flank weight times an emission stays above the smallest
+  single-precision number in the first, unscaled row. 31 unit tests pass
+  (release and debug build; the debug build asserts the emission range).
+- The timed binary is that of commit `8eb9a0f` for every supalign run
+  (SHA-256 `1a2e4c5e9f199183...` in every run record).
+- External student run: PREFAB 4 on CPU was slow (about 2 s per set), so a
+  second runner took the sets in reverse order on cores 8-15
+  (`extbench.py run --reverse`, same binary and command). The driver's runner
+  had the rerun flag and started to repeat finished sets; it was stopped, the
+  one interrupted set was run again, and the copy, the scoring and the run
+  record were done by hand (`work/runs-ext/supalign-student/provenance.json`:
+  cores "16-23 and 8-15"). Every set has one finished run with its own wall
+  time; 2,499 of 2,499 are valid.
+- Check that the guards change no result: the guarded build (SHA-256
+  `57a8b7c6237f4661...`, the same hash from two build directories) was run on
+  all 940 cohort families without a model, and its alignments are
+  byte-identical to those of the timed run. With stored teacher embeddings
+  (`--emb`), the timed and the guarded build give byte-identical alignments
+  on all 879 compared families (BAliBASE 218, HOMSTRAD 571, QuanTest2 90).
+  All stored embedding files pass the new unit-vector test. Random-input
+  check of the guarded build: 480 valid alignments in 4 modes.
+
+## External sets
+
+- Data: bench 1.0 collection, `https://www.drive5.com/bench/bench.tar.gz`,
+  downloaded 2026-11-16 UTC, 21,414,017 bytes, SHA-256
+  `0728653fd132b96a019c189f92a3fb8829fbb5971d43884199af0fe1b1afa436`, unpacked in
+  `data/bench/external/drive5-bench/`. Used: `sabre` (423 sets), `ox` (395),
+  `prefab4` (1,681). All reference sequences equal their input sequences and
+  no reference column mixes upper and lower case (checked for every set).
+- Driver: `results/2026-11-15_external-sets/runall` (same protocol as the
+  cohort: one process call per set, 8 threads, pinned cores, RAM disk).
+- Scores: Q and TC on upper-case reference columns (`extbench.score_set`,
+  3 unit tests, `uvx pytest -q test_extbench.py`).
+- Training-homolog flags: `extbench.py homologs` searches all 81,668 input
+  sequences against the 31,675 CATH S40 domains (`mmseqs easy-search -s 7.5
+  -e 0.01 --max-seqs 1000`) and flags a set when a sequence hits a domain of
+  a superfamily that was not excluded from training.
 
 ## Engine trials
 
