@@ -49,31 +49,41 @@ impl SparseMat {
     /// mean square, `sqrt((a^2 + b^2) / 2)`, as MSAProbs combines its two
     /// posterior models. Entries below `cutoff` are dropped and at most
     /// `row_cap` entries are kept per row. Rows must be in column order.
+    ///
+    /// The result is not a probability distribution: where the two models
+    /// disagree, a row can sum to more than one (at most `sqrt(2)`).
     pub fn root_mean_square(
         a: &SparseMat,
         b: &SparseMat,
         cutoff: f32,
         row_cap: usize,
     ) -> SparseMat {
+        assert_eq!(
+            (a.row_ptr.len(), a.ncols),
+            (b.row_ptr.len(), b.ncols),
+            "matrices of different shapes"
+        );
         let nrows = a.row_ptr.len() - 1;
         let mut out = SparseMat::with_rows(nrows, a.ncols);
         for i in 0..nrows {
             let ((ca, va), (cb, vb)) = (a.row(i), b.row(i));
             let (mut x, mut y) = (0usize, 0usize);
             while x < ca.len() || y < cb.len() {
-                let col_a = ca.get(x).copied().unwrap_or(u32::MAX);
-                let col_b = cb.get(y).copied().unwrap_or(u32::MAX);
-                let col = col_a.min(col_b);
-                let (mut pa, mut pb) = (0.0f32, 0.0f32);
-                if col_a == col {
-                    pa = va[x];
+                // Take the smaller pending column, from both rows if they share it.
+                let take_a = y == cb.len() || (x < ca.len() && ca[x] <= cb[y]);
+                let take_b = x == ca.len() || (y < cb.len() && cb[y] <= ca[x]);
+                let col = if take_a { ca[x] } else { cb[y] };
+                let (mut pa, mut pb) = (0.0f64, 0.0f64);
+                if take_a {
+                    pa = f64::from(va[x]);
                     x += 1;
                 }
-                if col_b == col {
-                    pb = vb[y];
+                if take_b {
+                    pb = f64::from(vb[y]);
                     y += 1;
                 }
-                let value = ((pa * pa + pb * pb) * 0.5).sqrt();
+                // Double precision: the square of a small value must not underflow.
+                let value = ((pa * pa + pb * pb) * 0.5).sqrt() as f32;
                 if value >= cutoff {
                     out.push(col, value);
                 }
@@ -173,6 +183,41 @@ mod tests {
         // The row cap keeps the largest entries.
         let capped = SparseMat::root_mean_square(&a, &b, 0.0, 1);
         assert_eq!(capped.row(0).0, &[0u32]);
+    }
+
+    #[test]
+    fn root_mean_square_keeps_tiny_values_and_the_last_column() {
+        // Squares of 1e-25 underflow in single precision.
+        let mut a = SparseMat::with_rows(1, 4);
+        a.push(1, 1e-25);
+        a.finish_row();
+        let both = SparseMat::root_mean_square(&a, &a, 1e-30, 8);
+        let (cols, vals) = both.row(0);
+        assert_eq!(cols, &[1u32]);
+        assert!((vals[0] / 1e-25 - 1.0).abs() < 1e-5);
+        // The largest column index beside an empty row.
+        let wide = u32::MAX as usize + 1;
+        let mut last = SparseMat::with_rows(1, wide);
+        last.push(u32::MAX, 0.5);
+        last.finish_row();
+        let mut empty = SparseMat::with_rows(1, wide);
+        empty.finish_row();
+        for (first, second) in [(&last, &empty), (&empty, &last)] {
+            let merged = SparseMat::root_mean_square(first, second, 0.0, 8);
+            let (cols, vals) = merged.row(0);
+            assert_eq!(cols, &[u32::MAX]);
+            assert!((vals[0] - 0.125f32.sqrt()).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "different shapes")]
+    fn root_mean_square_rejects_different_shapes() {
+        let mut a = SparseMat::with_rows(1, 4);
+        a.finish_row();
+        let mut b = SparseMat::with_rows(1, 5);
+        b.finish_row();
+        SparseMat::root_mean_square(&a, &b, 0.0, 8);
     }
 
     #[test]

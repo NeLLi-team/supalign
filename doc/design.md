@@ -22,7 +22,11 @@ BLOSUM62 (`2^(score / (2 * temp))`) and Gonnet PAM 250
 matrices are combined entry by entry as their root mean square,
 `sqrt((P1^2 + P2^2) / 2)`, the rule that MSAProbs uses for its two models.
 Pairs of an added sequence (section 5) and the `--fast` preset use the
-BLOSUM62 model alone.
+BLOSUM62 model alone. The combined matrix is not a probability distribution:
+where the two models disagree, a row can sum to more than one (at most the
+square root of two). The consistency step clips coverage and combined values
+at one. Residues outside the 20 amino acids have odds `2^(-1/2)` in the
+BLOSUM62 model and one in the Gonnet model, as in the two published tables.
 
 Two encoders produce the vectors:
 
@@ -146,7 +150,7 @@ Evidence for each item is on the dev split, in `work/runs/` (see
 | A 2.4M-parameter convolutional student | Pair F1 0.52, the level of BLOSUM62 (0.51) |
 | ESM-2 8M as the student | Validation top-1 0.49 against 0.59 for ESM-2 35M |
 | Even spacing of core sequences, with embeddings | QuanTest2 SP 0.854 against 0.880 for farthest-first |
-| A second BLOSUM62 pair model at another temperature (0.6 to 1.3), no model | No gain: BAliBASE SP 0.884 to 0.887 against 0.886, HOMSTRAD SP 0.836 to 0.851 against 0.848 |
-| Pair posteriors raised to the power 0.8 or 0.6 before consistency, no model | No gain: BAliBASE SP 0.887 and 0.888 against 0.886, TC 0.637 and 0.633 against 0.632 |
+| A second BLOSUM62 pair model at another temperature (0.6 to 1.3), no model | No consistent gain: BAliBASE SP 0.884 to 0.887 against 0.886, HOMSTRAD SP 0.836 to 0.851 against 0.848 |
+| Pair posteriors raised to the power 0.8 before consistency, no model | A small gain alone (BAliBASE TC 0.637 against 0.632) and none with the Gonnet second model (TC 0.643 against 0.645) |
 | The Gonnet second model also for added sequences of large families | QuanTest2 SP 0.807 against 0.804 with the second model in the core only, for 58% more time |
 | The Gonnet second model in `--fast` | BAliBASE SP 0.877 against 0.872 but TC 0.575 against 0.579, for 41% more time |
