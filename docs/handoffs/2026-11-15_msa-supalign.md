@@ -1,7 +1,7 @@
 # Handoff: MSA - supalign built, reviewed and evaluated
 **Date:** 2026-11-15
 **Branch:** main
-**HEAD:** ee11ec7
+**HEAD:** fb30698
 
 ## Context & Status
 
@@ -19,8 +19,9 @@ and QuanTest2 (ten aligners; eight on QuanTest2) and is 13 to 179 times
 faster than ARIES. The `--fast` no-model mode is the fastest
 tool on every dataset. After a second round (no-model mode retuned on the dev
 split, MSAProbs and ProbCons added), every other tool is beaten on every
-cohort dataset by a supalign mode that is faster and has a higher mean SP and
-TC. The repository is local: nothing was pushed, published
+cohort dataset (all families) by a supalign mode that is faster and has a
+higher mean SP and TC; on the test split alone two near-ties remain
+(PlaitMSA on BAliBASE, FAMSA on QuanTest2). The repository is local: nothing was pushed, published
 or deployed.
 
 Start reading at `doc/index.md` (results, limits, proposals), then
