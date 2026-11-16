@@ -114,8 +114,9 @@ sequence. `--fast` starts above 24 sequences, with a core of 24 and 6 core
 sequences per added sequence. The core is chosen among sequences at least
 three quarters as long as the median: with a model, farthest-first on the
 mean residue vector of each sequence; without a model, evenly spaced in input
-order. An added sequence is compared with its nearest core sequences; its
-posteriors go through one
+order. If `whole_max` is set below `core_max`, an input between the two
+becomes a core without added sequences. An added sequence is compared with
+its nearest core sequences; its posteriors go through one
 consistency step with the core's matrices and are summed per core column; a
 dynamic programme over the columns that received support then places its
 residues. Residues without a column go to insert columns.

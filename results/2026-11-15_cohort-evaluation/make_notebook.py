@@ -93,7 +93,8 @@ at least as fast and at least as accurate (first table: SP, second: TC)."""
 DOMINANCE_NOTE = """## Which supalign mode beats each tool
 
 For every other tool and dataset: the fastest supalign mode that is faster
-and has a higher mean SP and a higher mean TC than that tool, or `none`."""
+and has a higher mean SP and a higher mean TC than that tool, or `none`.
+First table: all families. Second table: the held-out test split."""
 
 CELLS = [
     ("markdown", INTRO),
@@ -113,7 +114,7 @@ CELLS = [
     ("markdown", FRONTIER_NOTE),
     ("code", 'display(ev.frontier(rows, "SP"))\nev.frontier(rows, "TC")'),
     ("markdown", DOMINANCE_NOTE),
-    ("code", "ev.dominance(rows)"),
+    ("code", 'display(ev.dominance(rows))\nev.dominance(rows, "test")'),
     ("markdown", "## Accuracy against wall time"),
     ("code", 'ev.pareto_figure(rows, Path("accuracy_vs_time"))'),
     ("markdown", CAPTION),

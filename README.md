@@ -79,10 +79,13 @@ Held-out test split (70% of the families; no setting was chosen on them):
   PosteriorWeaveGPU; on QuanTest2 it has the highest mean SP of the tools
   without a language model and is faster than FAMSA. `--fast` is the fastest
   tool on each dataset.
-- **Every other tool is beaten**: for every other tool and every dataset
-  with a complete result, one supalign mode is faster and has a higher mean
-  SP and a higher mean TC. Only supalign modes are on the accuracy-time
-  frontier.
+- **Every other tool is beaten on all families**: for every other tool and
+  every dataset with a complete result, one supalign mode is faster and has a
+  higher mean SP and a higher mean TC, and only supalign modes are on the
+  accuracy-time frontier. On the test split alone two near-ties remain:
+  PlaitMSA on BAliBASE (teacher mode: SP 0.915 against 0.875, 64 s against
+  58 s) and FAMSA on QuanTest2 (default no-model mode: 61 s against 70 s, SP
+  0.784 against 0.787).
 
 Rows from "ARIES" down come from the nelli-bio-bench campaign on the same
 host; the other rows were timed here. MAFFT was run in both: scores agree and
@@ -151,10 +154,11 @@ superfamilies that training could use; 89, 197 and 653 sets):
 
 In teacher mode supalign scores highest on all three benchmarks, also on the
 independent sets; the student mode is second. The default no-model mode has a
-higher mean Q than MAFFT, Clustal Omega and Kalign on all three benchmarks and
-is about 0.02 below ProbCons and MSAProbs on SABRE and PREFAB 4, which take 5
-to 22 times longer. Every tool timed here is beaten on every benchmark by a
-supalign mode that is faster and has a higher mean Q. MSAProbs and ProbCons
+higher mean Q than MAFFT, Clustal Omega and Kalign on all three benchmarks. It
+is about 0.02 below ProbCons on SABRE and PREFAB 4 (shipped score) and 0.03
+below MSAProbs on SABRE; both take 5 to 22 times longer where they were
+timed. Every tool timed here is beaten, on every benchmark it was run on, by
+a supalign mode that is faster and has a higher mean Q. MSAProbs and ProbCons
 were run on SABRE and OXBench only.
 
 ## Build

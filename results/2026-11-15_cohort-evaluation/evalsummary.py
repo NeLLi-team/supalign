@@ -248,14 +248,15 @@ def frontier(rows: pl.DataFrame, metric: str = "SP") -> pl.DataFrame:
     return pl.DataFrame(out)
 
 
-def dominance(rows: pl.DataFrame) -> pl.DataFrame:
+def dominance(rows: pl.DataFrame, split: str | None = None) -> pl.DataFrame:
     """For every other tool and dataset: the supalign mode that beats it.
 
     A supalign mode beats a tool on a dataset when it is faster and has a
-    higher mean SP and a higher mean TC. The cell names the fastest such mode,
-    or ``none``. Datasets that the other tool did not finish are left empty.
+    higher mean SP and a higher mean TC, on all families or on one split. The
+    cell names the fastest such mode, or ``none``. Datasets that the other
+    tool did not finish are left empty.
     """
-    table = summary(rows).filter(pl.col("complete")).to_dicts()
+    table = summary(rows, split).filter(pl.col("complete")).to_dicts()
     mine = [row for row in table if row["tool"].startswith("supalign")]
     others = sorted({row["tool"] for row in table} - {row["tool"] for row in mine})
     out = []

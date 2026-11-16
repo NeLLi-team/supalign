@@ -8,9 +8,10 @@ language-model aligner that leads the current comparison?
 sum-of-pairs (SP) and total-column (TC) score than every other aligner with a
 complete result on each of the three cohort datasets (eleven aligners; eight
 on QuanTest2), and it is 13 to 179 times faster than ARIES. Three external
-benchmarks, on which no setting was chosen, confirm the accuracy. For every
-other aligner and every dataset, one supalign mode is both faster and more
-accurate, and only supalign modes are on the accuracy-time frontier. Without
+benchmarks, on which no setting was chosen, confirm the accuracy. On all
+families, one supalign mode is both faster and more accurate than each other
+aligner on each dataset, and only supalign modes are on the accuracy-time
+frontier; on the held-out test split alone two near-ties remain. Without
 a model the accuracy is that of the classical consistency-based tools on the
 cohort and about 0.02 below ProbCons on two external benchmarks, at a
 fraction of their time.
@@ -36,7 +37,8 @@ kinds of mode. In teacher mode the encoder is the frozen ESM-2 650M language
 model with a small head trained on 15,162 structurally aligned CATH domain
 pairs. In student mode it is ESM-2 35M, distilled from the teacher. The
 no-model modes (the default and `--fast`) use BLOSUM62 in the same pipeline.
-Families above 64 sequences are aligned as a core plus added sequences.
+Large families (above 64 sequences with a model, above 150 without) are
+aligned as a core plus added sequences.
 
 ## Results on the cohort
 
@@ -123,11 +125,16 @@ significantly above FAMSA (0.787, p = 0.78), and it is faster than FAMSA
 back). `--fast` is the fastest tool on each dataset (16 s, 3 s and 33 s;
 Kalign takes 26 s, 4 s and 74 s).
 
-On all three datasets only supalign modes are on the accuracy-time frontier,
-for SP and for TC. For every other tool and every dataset with a complete
-result, one supalign mode is faster and has a higher mean SP and a higher
-mean TC ([notebook](results/evaluation.ipynb), "Which supalign mode beats
-each tool").
+On all families of each dataset only supalign modes are on the accuracy-time
+frontier, for SP and for TC. For every other tool and every dataset with a
+complete result, one supalign mode is faster and has a higher mean SP and a
+higher mean TC ([notebook](results/evaluation.ipynb), "Which supalign mode
+beats each tool"). On the held-out test split alone this fails for two pairs
+of tool and dataset. Against PlaitMSA on BAliBASE the teacher mode is more
+accurate (SP 0.915 against 0.875) but takes 64 s against 58 s. Against FAMSA
+on QuanTest2 the default no-model mode is faster (61 s against 70 s) with an
+SP of 0.784 against 0.787 and a TC of 0.690 against 0.687; neither difference
+is significant (p = 0.74 and 0.25).
 
 These results fit two lines of earlier work that the [survey](survey.md)
 describes. Language-model residue similarity improves the alignment of remote
@@ -225,12 +232,13 @@ PREFAB 4.
 On all sets, the default no-model mode has a higher mean Q than MAFFT,
 Clustal Omega and Kalign on the three benchmarks and than FAMSA on SABRE and
 PREFAB 4. It is below MSAProbs (0.576 against 0.603 on SABRE) and ProbCons
-(0.576 against 0.597 on SABRE, 0.698 against 0.717 on PREFAB 4), which take
-5 to 22 times longer on SABRE and OXBench. `--fast` is the fastest tool on
+(0.576 against 0.597 on SABRE; 0.698 against the shipped ProbCons score of
+0.717 on PREFAB 4). On SABRE and OXBench, where both were timed, MSAProbs and
+ProbCons take 5 to 22 times longer. `--fast` is the fastest tool on
 each benchmark (4 s, 3 s and 97 s; Kalign takes 6 s, 5 s and 122 s).
 
-Every tool that was timed here is beaten on every benchmark by a supalign
-mode that is faster and has a higher mean Q. Against MSAProbs on SABRE that
+Every tool that was timed here is beaten, on every benchmark it was run on,
+by a supalign mode that is faster and has a higher mean Q. Against MSAProbs on SABRE that
 mode is the teacher mode, at equal time (22.3 s against 22.4 s; 14.7 s
 against 15.3 s when timed back to back) and a Q of 0.818 against 0.603.
 
@@ -272,8 +280,9 @@ These are proposals, not approved work.
   sequences, the GPU embedding took about half of the wall time. Embedding only the core with the
   teacher and the added sequences with the student would test whether the
   time can fall without a loss of accuracy.
-- **Close the gap of the no-model mode to ProbCons-type tools.** On SABRE and
-  PREFAB 4 the no-model mode is about 0.02 below ProbCons and MSAProbs. The
+- **Close the gap of the no-model mode to ProbCons-type tools.** The no-model
+  mode is about 0.02 below ProbCons on SABRE and PREFAB 4 and 0.03 below
+  MSAProbs on SABRE. The
   strongest arena tools combine posteriors from several substitution matrices
   or from a partition function; that is the first thing to test.
 - **Skip the row test when no value underflowed.** In the two no-model timed

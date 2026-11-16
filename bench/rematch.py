@@ -3,7 +3,9 @@
 
 For each input the two commands run one after the other, in alternating
 order, so that both see the same machine state. The summed wall times answer
-which of two tools with similar times in the main tables is faster.
+which of two tools with similar times in the main tables is faster. The
+exit status is 1 when a command failed on an input; the sums then do not
+compare like with like.
 
 Usage: ``rematch.py --cores 8-15 --a 'CMD' --b 'CMD' INPUT...``; the commands
 hold ``{in}`` and ``{out}``.
@@ -33,18 +35,21 @@ def main() -> int:
         for index, fasta in enumerate(args.inputs):
             order = ("a", "b") if index % 2 == 0 else ("b", "a")
             for which in order:
-                out = Path(scratch) / f"{which}.afa"
+                # A fresh path per run: an old output must not pass for a new one.
+                out = Path(scratch) / f"{index}.{which}.afa"
                 template = args.a if which == "a" else args.b
                 seconds, ok = timed(template, fasta, out, args.cores)
                 totals[which] += seconds
                 failed[which] += not ok
+                out.unlink(missing_ok=True)
     for which in ("a", "b"):
         template = args.a if which == "a" else args.b
         sys.stdout.write(
             f"{which}: {totals[which]:.1f} s, {failed[which]} failed, "
             f"{len(args.inputs)} inputs | {template[:70]}\n"
         )
-    return 0
+    # The sums compare the two commands only when both finished every input.
+    return 1 if failed["a"] or failed["b"] else 0
 
 
 def timed(template: str, fasta: Path, out: Path, cores: str) -> tuple[float, bool]:

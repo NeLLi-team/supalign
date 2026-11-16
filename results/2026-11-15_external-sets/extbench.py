@@ -270,8 +270,12 @@ def flag_cohort_overlap() -> None:
     of the families on which the supalign settings were chosen.
     """
     cohort: set[str] = set()
-    inputs = PROJECT / "data" / "bench" / "paper940" / "inputs"
-    for path in sorted(inputs.glob("*/*/in.fasta")):
+    root = PROJECT / "data" / "bench" / "paper940"
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    # Every family of the manifest must be there: a missing input would turn
+    # shared sequences into "independent" sets without a trace.
+    for family in manifest["families"]:
+        path = root / "inputs" / family["key"] / family["family"] / "in.fasta"
         cohort.update(msascore.ungap(row) for row in msascore.read_fasta(path).values())
     lines = ["bench\tset\tcohort_overlap"]
     flagged = 0

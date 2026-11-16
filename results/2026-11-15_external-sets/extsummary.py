@@ -154,16 +154,16 @@ def paired(rows: pl.DataFrame, tool_a: str, tool_b: str) -> pl.DataFrame:
     """Per-set differences ``tool_a - tool_b`` in Q, with a Wilcoxon test."""
     from scipy.stats import wilcoxon  # noqa: PLC0415  # only this report needs scipy
 
-    # A set that one of the tools did not finish is not compared.
-    wide = (
-        rows.filter(pl.col("tool").is_in([tool_a, tool_b]) & ~pl.col("unfinished"))
-        .pivot(on="tool", index=["bench", "set"], values="q")
-        .drop_nulls()
-    )
+    both = rows.filter(pl.col("tool").is_in([tool_a, tool_b]))
+    wide = both.pivot(on="tool", index=["bench", "set"], values="q")
     out = []
     for bench, title in BENCHES.items():
+        # A benchmark is compared only when both tools finished every set of
+        # it that is in ``rows``: a partial run can hold the easier sets.
+        selected = both.filter(pl.col("bench") == bench)
         part = wide.filter(pl.col("bench") == bench)
-        if part.height == 0:
+        complete = part.drop_nulls().height == part.height and part.height > 0
+        if not complete or selected["unfinished"].any():
             continue
         delta = (part[tool_a] - part[tool_b]).to_numpy()
         test = wilcoxon(delta) if (delta != 0).any() else None

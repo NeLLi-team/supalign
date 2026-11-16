@@ -137,9 +137,10 @@ benchmarks were not used. Commit `2de7bee`.
 - Rejected: posterior cutoff 0.002 with 30 entries per row (+0.002, slower),
   direct weight 1 or 4, three consistency rounds, refinement, softer or
   harder gap opening, `absent_vote=0`.
-- Dev result of the new defaults: BAliBASE 0.886 / 0.632, HOMSTRAD 0.848 /
-  0.775, QuanTest2 0.800 / 0.705 (before: 0.874 / 0.614, 0.838 / 0.767,
-  0.786 / 0.688). `--fast`: 0.872 / 0.579, 0.848 / 0.775, 0.784 / 0.684.
+- Dev result of the final defaults (14 core sequences per added sequence):
+  BAliBASE 0.886 / 0.632, HOMSTRAD 0.848 / 0.775, QuanTest2 0.798 / 0.700
+  (before: 0.874 / 0.614, 0.838 / 0.767, 0.786 / 0.688). `--fast`: 0.872 /
+  0.579, 0.848 / 0.775, 0.784 / 0.684.
 
 ## Independent review (2026-11-15)
 
@@ -322,6 +323,18 @@ benchmarks were not used. Commit `2de7bee`.
 - Scorer check with the same tool and version: ProbCons 1.12 run here gives
   the shipped ProbCons 1.12 Q and TC on 395 of 395 OXBench sets and on 336 of
   423 SABRE sets; wherever Q agrees, TC agrees.
+- Fourth review (narrow: the second-round changes and claims; prompt
+  `tasks/reviews/review-prompt-4.txt`, report `codex-review-4.result.txt`):
+  no blocker, three major and four minor findings, all applied. The overlap
+  flags now read every family of the cohort manifest (flags unchanged); a
+  benchmark enters a paired test only when both tools finished all its sets;
+  `bench/rematch.py` uses a fresh output path per run and exits with status 1
+  when a command failed; the "every other tool is beaten" claim is limited to
+  all families, with the two exceptions on the test split named; the PREFAB 4
+  statements separate shipped from measured scores; two stale descriptions
+  corrected. Not changed in code: with `whole_max` below `core_max`, an input
+  between the two is aligned as a core without added sequences (noted in
+  `doc/design.md`).
 - Survey coverage: `gh api --paginate "orgs/biocode-arena/repos?per_page=100"`
   lists 144 repositories, 20 of them MSA tools; their README design
   statements were read again (`gh api repos/biocode-arena/<name>/readme`) and
