@@ -245,11 +245,10 @@ impl<'a> Scorer<'a> {
     }
 }
 
-/// A finished core alignment and the tables it was built from. All indices are
+/// A finished core alignment and its sequence weights. All indices are
 /// positions in the `ids` list the core was built from.
 struct Core {
     group: Group,
-    table: PairTable,
     weights: Vec<f32>,
 }
 
@@ -262,7 +261,6 @@ fn align_core(scorer: &Scorer, ids: &[usize], absent_vote: f32, clock: &Instant)
     if n == 1 {
         return Core {
             group: Group::leaf(0, lens[0]),
-            table: PairTable::from_upper(1, Vec::new()),
             weights: vec![1.0],
         };
     }
@@ -303,11 +301,7 @@ fn align_core(scorer: &Scorer, ids: &[usize], absent_vote: f32, clock: &Instant)
         group = refine(group, &tree, &table, &weights, merge, params.refine);
         report(params, clock, "refinement, columns", group.ncols);
     }
-    Core {
-        group,
-        table,
-        weights,
-    }
+    Core { group, weights }
 }
 
 /// Core-and-add pipeline for more than `whole_max` sequences.
@@ -315,11 +309,11 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
     let params = scorer.params;
     let n = lens.len();
     let summaries: Vec<Vec<f32>> = (0..n).into_par_iter().map(|x| scorer.summary(x)).collect();
-    let pick = match params.core_pick {
-        2 => scorer.embeddings.is_some() as usize,
-        other => other,
+    let farthest_first = match params.core_pick {
+        0 => scorer.embeddings.is_some(),
+        pick => pick == 1,
     };
-    let core_ids = select_core(&summaries, lens, params.core_max, pick);
+    let core_ids = select_core(&summaries, lens, params.core_max, farthest_first);
     report(params, clock, "core selected, sequences", core_ids.len());
     let core = align_core(scorer, &core_ids, params.core_absent_vote, clock);
 
@@ -342,11 +336,11 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
                 .iter()
                 .map(|&h| scorer.posterior(ws, s, core_ids[h], false))
                 .collect();
-            let relaxed = relax_to_hubs(&direct, &hubs, &core, params, lens[s]);
-            // Only core columns that receive support enter the dynamic
+            // Every posterior entry votes for the core column of its hub
+            // residue. Only columns that receive support enter the dynamic
             // programme; `active` lists them in increasing order.
             let mut column_weight: Vec<(u32, u32, f32)> = Vec::new();
-            for (mat, &h) in relaxed.iter().zip(&hubs) {
+            for (mat, &h) in direct.iter().zip(&hubs) {
                 // Trust a hub in proportion to how much of the sequence it aligns.
                 let reach = mat.mass() / lens[s].min(lens[core_ids[h]]) as f32;
                 let weight = core.weights[h] * reach;
@@ -377,11 +371,28 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
     assemble(&core, &core_ids, &rest, &placements, n)
 }
 
+/// Largest number of sequences that the choice of representatives compares
+/// with each other; a larger family is thinned first.
+const REPRESENTATIVE_POOL: usize = 2048;
+
 /// Pick up to `count` core sequences among those not much shorter than the
-/// median. `pick` 0: evenly spaced in input order. `pick` 1: the sequence
-/// closest to the mean summary first, then repeatedly the one least similar
-/// to those picked (maximal coverage, but drawn to outliers).
-fn select_core(summaries: &[Vec<f32>], lens: &[usize], count: usize, pick: usize) -> Vec<usize> {
+/// median. The choice depends on the sequences, never on their input order
+/// (apart from exact ties).
+///
+/// `farthest_first`: the sequence closest to the mean summary first, then
+/// repeatedly the one least similar to those picked. This spreads the core
+/// over the family and suits summaries from a learned encoder.
+///
+/// Otherwise representatives by greedy facility location: each step adds the
+/// sequence that raises the summed similarity of all candidates to their
+/// nearest pick most. The core then follows the dense parts of the family,
+/// which suits composition summaries, where outliers are often unrelated.
+fn select_core(
+    summaries: &[Vec<f32>],
+    lens: &[usize],
+    count: usize,
+    farthest_first: bool,
+) -> Vec<usize> {
     let n = summaries.len();
     let mut sorted = lens.to_vec();
     sorted.sort_unstable();
@@ -391,19 +402,27 @@ fn select_core(summaries: &[Vec<f32>], lens: &[usize], count: usize, pick: usize
         eligible = (0..n).collect();
     }
     let count = count.min(eligible.len());
-    if pick == 0 {
-        return (0..count)
-            .map(|k| eligible[k * eligible.len() / count])
-            .collect();
-    }
-    let dim = summaries[0].len();
-    let mut mean = vec![0.0f32; dim];
-    for &x in &eligible {
+    let mut chosen = if farthest_first {
+        spread_picks(summaries, &eligible, count)
+    } else {
+        representative_picks(summaries, &eligible, count)
+    };
+    chosen.sort_unstable();
+    chosen
+}
+
+fn dot(a: &[f32], b: &[f32]) -> f32 {
+    a.iter().zip(b).map(|(p, q)| p * q).sum()
+}
+
+/// Farthest-first traversal that starts at the most central sequence.
+fn spread_picks(summaries: &[Vec<f32>], eligible: &[usize], count: usize) -> Vec<usize> {
+    let mut mean = vec![0.0f32; summaries[0].len()];
+    for &x in eligible {
         for (m, &v) in mean.iter_mut().zip(&summaries[x]) {
             *m += v;
         }
     }
-    let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f32>();
     let first_slot = (0..eligible.len())
         .max_by(|&a, &b| {
             dot(&summaries[eligible[a]], &mean).total_cmp(&dot(&summaries[eligible[b]], &mean))
@@ -423,12 +442,67 @@ fn select_core(summaries: &[Vec<f32>], lens: &[usize], count: usize, pick: usize
             .unwrap();
         let pick = eligible[slot];
         chosen.push(pick);
-        for (c, &x) in closest.iter_mut().zip(&eligible) {
+        for (c, &x) in closest.iter_mut().zip(eligible) {
             *c = c.max(dot(&summaries[x], &summaries[pick]));
         }
         closest[slot] = f32::INFINITY;
     }
-    chosen.sort_unstable();
+    chosen
+}
+
+/// Greedy facility location on the pairwise similarities of the candidates.
+fn representative_picks(summaries: &[Vec<f32>], eligible: &[usize], count: usize) -> Vec<usize> {
+    // Bound the quadratic cost for very large families. The thinning orders
+    // the candidates by their similarity to the mean summary, so it does not
+    // depend on the input order either.
+    let pool: Vec<usize> = if eligible.len() > REPRESENTATIVE_POOL {
+        let mut mean = vec![0.0f32; summaries[0].len()];
+        for &x in eligible {
+            for (m, &v) in mean.iter_mut().zip(&summaries[x]) {
+                *m += v;
+            }
+        }
+        let mut order = eligible.to_vec();
+        order.sort_by(|&a, &b| dot(&summaries[b], &mean).total_cmp(&dot(&summaries[a], &mean)));
+        (0..REPRESENTATIVE_POOL)
+            .map(|k| order[k * order.len() / REPRESENTATIVE_POOL])
+            .collect()
+    } else {
+        eligible.to_vec()
+    };
+    let m = pool.len();
+    let pool_ref = &pool;
+    let sims: Vec<f32> = (0..m)
+        .into_par_iter()
+        .flat_map_iter(|a| {
+            (0..m).map(move |b| dot(&summaries[pool_ref[a]], &summaries[pool_ref[b]]))
+        })
+        .collect();
+    let mut best = vec![0.0f32; m];
+    let mut taken = vec![false; m];
+    let mut chosen = Vec::with_capacity(count);
+    for _ in 0..count.min(m) {
+        let gains: Vec<f32> = (0..m)
+            .into_par_iter()
+            .map(|c| {
+                if taken[c] {
+                    return f32::NEG_INFINITY;
+                }
+                let row = &sims[c * m..(c + 1) * m];
+                row.iter().zip(&best).map(|(&s, &b)| (s - b).max(0.0)).sum()
+            })
+            .collect();
+        let (slot, _) = gains
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .unwrap();
+        taken[slot] = true;
+        chosen.push(pool[slot]);
+        for (b, &s) in best.iter_mut().zip(&sims[slot * m..(slot + 1) * m]) {
+            *b = b.max(s);
+        }
+    }
     chosen
 }
 
@@ -451,72 +525,6 @@ fn nearest(query: &[f32], summaries: &[Vec<f32>], core_ids: &[usize], count: usi
     scored.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
     scored.truncate(count);
     scored.into_iter().map(|(_, h)| h).collect()
-}
-
-/// Consistency for a sequence outside the core: its posterior with hub `h` is
-/// averaged with the products through its other hubs and the core table.
-fn relax_to_hubs(
-    direct: &[SparseMat],
-    hubs: &[usize],
-    core: &Core,
-    params: &Params,
-    len_s: usize,
-) -> Vec<SparseMat> {
-    let mut acc: Vec<f32> = Vec::new();
-    let mut touched: Vec<u32> = Vec::new();
-    let mut out = Vec::with_capacity(hubs.len());
-    for (target, &h) in hubs.iter().enumerate() {
-        let len_h = direct[target].ncols;
-        acc.clear();
-        acc.resize(len_h, 0.0);
-        let mut total = params.direct * core.weights[h];
-        for (other, &h2) in hubs.iter().enumerate() {
-            if other != target {
-                total += core.weights[h2];
-            }
-        }
-        let norm = 1.0 / total;
-        let mut mat = SparseMat::with_rows(len_s, len_h);
-        for i in 0..len_s {
-            touched.clear();
-            let (js, ps) = direct[target].row(i);
-            for (&j, &p) in js.iter().zip(ps) {
-                acc[j as usize] = params.direct * core.weights[h] * p;
-                touched.push(j);
-            }
-            for (other, &h2) in hubs.iter().enumerate() {
-                if other == target {
-                    continue;
-                }
-                let bridge = core.table.get(h2, h);
-                let (ks, p1s) = direct[other].row(i);
-                for (&k, &p1) in ks.iter().zip(p1s) {
-                    let scaled = core.weights[h2] * p1;
-                    let (js, p2s) = bridge.row(k as usize);
-                    for (&j, &p2) in js.iter().zip(p2s) {
-                        let slot = &mut acc[j as usize];
-                        if *slot == 0.0 {
-                            touched.push(j);
-                        }
-                        *slot += scaled * p2;
-                    }
-                }
-            }
-            touched.sort_unstable();
-            touched.dedup();
-            for &j in touched.iter() {
-                let value = acc[j as usize] * norm;
-                acc[j as usize] = 0.0;
-                if value >= params.cutoff {
-                    mat.push(j, value.min(1.0));
-                }
-            }
-            mat.cap_open_row(params.row_cap);
-            mat.finish_row();
-        }
-        out.push(mat);
-    }
-    out
 }
 
 /// Combine the core alignment with the placements of the added sequences.
@@ -727,6 +735,44 @@ mod tests {
                 reference,
                 "fragment, core_max {core_max}"
             );
+        }
+    }
+
+    #[test]
+    fn core_does_not_depend_on_input_order() {
+        // 60 unit vectors in a fixed pseudo-random pattern, with distinct lengths.
+        let n = 60usize;
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 40) as f32 / (1u64 << 24) as f32
+        };
+        let summaries: Vec<Vec<f32>> = (0..n)
+            .map(|_| {
+                let mut v: Vec<f32> = (0..16).map(|_| next()).collect();
+                let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+                v.iter_mut().for_each(|x| *x /= norm);
+                v
+            })
+            .collect();
+        let lens: Vec<usize> = (0..n).map(|x| 200 + 3 * x).collect();
+        // A fixed permutation: position `p` of the permuted input holds `order[p]`.
+        let order: Vec<usize> = (0..n).map(|p| (p * 37 + 11) % n).collect();
+        let permuted_summaries: Vec<Vec<f32>> =
+            order.iter().map(|&x| summaries[x].clone()).collect();
+        let permuted_lens: Vec<usize> = order.iter().map(|&x| lens[x]).collect();
+        for farthest_first in [true, false] {
+            let plain = select_core(&summaries, &lens, 12, farthest_first);
+            let mut permuted: Vec<usize> =
+                select_core(&permuted_summaries, &permuted_lens, 12, farthest_first)
+                    .into_iter()
+                    .map(|p| order[p])
+                    .collect();
+            permuted.sort_unstable();
+            assert_eq!(plain.len(), 12);
+            assert_eq!(plain, permuted, "farthest_first {farthest_first}");
         }
     }
 

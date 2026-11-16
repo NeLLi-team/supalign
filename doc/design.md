@@ -122,16 +122,32 @@ Large inputs are aligned as a core plus added sequences
 (`src/pipeline.rs`). With a model this starts above 64 sequences, with a core
 of 64 and 24 core sequences per added sequence. Without a model it starts
 above 150 sequences, with a core of 24 and 14 core sequences per added
-sequence. `--fast` starts above 24 sequences, with a core of 24 and 6 core
-sequences per added sequence. The core is chosen among sequences at least
-three quarters as long as the median: with a model, farthest-first on the
-mean residue vector of each sequence; without a model, evenly spaced in input
-order. If `whole_max` is set below `core_max`, an input between the two
-becomes a core without added sequences. An added sequence is compared with
-its nearest core sequences; its posteriors go through one
-consistency step with the core's matrices and are summed per core column; a
-dynamic programme over the columns that received support then places its
-residues. Residues without a column go to insert columns.
+sequence. `--fast` starts above 24 sequences, with a core of 24 and 8 core
+sequences per added sequence. If `whole_max` is set below `core_max`, an
+input between the two becomes a core without added sequences.
+
+The core is chosen among sequences at least three quarters as long as the
+median, and the choice never depends on the order of the input. With a
+model it is a farthest-first traversal on the mean residue vector of each
+sequence, which spreads the core over the family. Without a model the
+summary of a sequence is its dipeptide composition, where the most distant
+sequences are often unrelated; the core is then a set of representatives,
+found by greedy facility location: each step adds the sequence that raises
+the summed similarity of all candidates to their nearest core sequence most.
+
+An added sequence is compared with its nearest core sequences. Every entry
+of these posterior matrices votes for the core column of its core residue,
+with the weight of the core sequence times the share of the added sequence
+that this core sequence aligns. A dynamic programme over the columns that
+received votes then places the residues. Residues without a column go to
+insert columns.
+
+Version 0.1.0 chose the core without a model as evenly spaced sequences in
+input order. In QuanTest2 the three reference sequences come first, so the
+first reference sequence was always in the core, and the scores of the two
+no-model modes on QuanTest2 were too high by about 0.03 to 0.04 SP
+(`tasks/METHODS.md`, "Input-order artifact"). Version 0.1.1 removed this
+choice.
 
 ## What was tried and dropped
 
@@ -150,6 +166,11 @@ Evidence for each item is on the dev split, in `work/runs/` (see
 | A 2.4M-parameter convolutional student | Pair F1 0.52, the level of BLOSUM62 (0.51) |
 | ESM-2 8M as the student | Validation top-1 0.49 against 0.59 for ESM-2 35M |
 | Even spacing of core sequences, with embeddings | QuanTest2 SP 0.854 against 0.880 for farthest-first |
+| Core without a model: evenly spaced in input order | Depends on the input order and profits from reference sequences that come first (QuanTest2 dev SP 0.804, but 0.763 with shuffled input); removed |
+| Core without a model: farthest-first, most central, or spread by centrality | QuanTest2 dev SP 0.775, 0.761 and 0.804 against 0.805 for representatives (all with direct votes and 24 core sequences per added sequence) |
+| Representatives as the core with embeddings | QuanTest2 dev SP 0.876 against 0.886 for farthest-first |
+| A consistency step through the core's pair matrices before an added sequence votes for columns | Slower and less accurate than direct votes: QuanTest2 dev SP 0.794 against 0.802 without a model (64 s against 39 s), 0.877 against 0.886 with teacher embeddings |
+| More core sequences per added sequence, or a larger core, without a model | Flat: QuanTest2 dev SP 0.797 to 0.805 for cores of 16 to 48 and 14 to 48 core sequences per added sequence |
 | A second BLOSUM62 pair model at another temperature (0.6 to 1.3), no model | No consistent gain: BAliBASE SP 0.884 to 0.887 against 0.886, HOMSTRAD SP 0.836 to 0.851 against 0.848 |
 | Pair posteriors raised to the power 0.8 before consistency, no model | A small gain alone (BAliBASE TC 0.637 against 0.632) and none with the Gonnet second model (TC 0.643 against 0.645) |
 | The Gonnet second model also for added sequences of large families | QuanTest2 SP 0.807 against 0.804 with the second model in the core only, for 58% more time |

@@ -47,8 +47,9 @@ pub struct Params {
     /// are more often full-length proteins with unaligned ends.
     pub large_t_ext: f32,
     pub large_t_long: f32,
-    /// Core selection: 0 = evenly spaced in input order, 1 = farthest-first,
-    /// 2 = farthest-first with embeddings and evenly spaced without.
+    /// Core selection, never by input order: 1 = farthest-first, 2 =
+    /// representatives (greedy facility location), 0 = farthest-first with
+    /// embeddings and representatives without.
     pub core_pick: usize,
     /// Number of nearest core sequences an added sequence is aligned with.
     pub add_hubs: usize,
@@ -97,7 +98,7 @@ impl Default for Params {
             core_max: 24,
             large_t_ext: 0.995,
             large_t_long: 0.0,
-            core_pick: 2,
+            core_pick: 0,
             add_hubs: 14,
             abstain: true,
             absent_vote: 1.0,
@@ -138,7 +139,7 @@ impl Params {
         self.gonnet_temp = 0.0;
         self.whole_max = 24;
         self.core_max = 24;
-        self.add_hubs = 6;
+        self.add_hubs = 8;
     }
 
     /// Check that the settings are usable; call after all overrides.
