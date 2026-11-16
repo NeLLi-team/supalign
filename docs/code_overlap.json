@@ -1,0 +1,3087 @@
+{
+ "tool": {
+  "name": "supalign",
+  "version": "0.1.0",
+  "language": "Rust",
+  "source": "tracked files of supalign/ at commit b069b19 (17 .rs files; the token measure skips the tests directory)"
+ },
+ "established_packages": {
+  "category": "msa",
+  "packages": [
+   "Clustal Omega 1.2.4",
+   "FAMSA 2.4.1",
+   "Kalign 3.6.0",
+   "MAFFT 7.526",
+   "MUSCLE 5.3"
+  ]
+ },
+ "token_measure": {
+  "k": 40,
+  "min_distinct": 8,
+  "pygments": "2.21.0",
+  "tool_files": 16,
+  "families": [
+   "rust"
+  ],
+  "msa": {
+   "tool_tokens": 55194,
+   "any_tokens": 0,
+   "any_percent": 0.0,
+   "per_package": {
+    "Clustal Omega": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 0,
+     "rust_tokens": 0
+    },
+    "FAMSA": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 0,
+     "rust_tokens": 0
+    },
+    "Kalign": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 0,
+     "rust_tokens": 0
+    },
+    "MAFFT": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 0,
+     "rust_tokens": 0
+    },
+    "MUSCLE": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 0,
+     "rust_tokens": 0
+    }
+   }
+  },
+  "rust_packages_other_categories": {
+   "tool_tokens": 55194,
+   "any_tokens": 94,
+   "any_percent": 0.2,
+   "per_package": {
+    "metaMDBG": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 4,
+     "rust_tokens": 59774
+    },
+    "myloasm": {
+     "covered_tokens": 0,
+     "percent": 0.0,
+     "rust_files": 42,
+     "rust_tokens": 180054
+    },
+    "strobealign": {
+     "covered_tokens": 94,
+     "percent": 0.2,
+     "rust_files": 52,
+     "rust_tokens": 75419
+    }
+   }
+  },
+  "rust_packages_other_categories_names": [
+   "metaMDBG",
+   "myloasm",
+   "strobealign"
+  ]
+ },
+ "semantic_measure": {
+  "threshold": 0.82,
+  "any": {
+   "functions_matched": 1,
+   "tokens_matched": 77,
+   "tokens_total": 49935,
+   "percent": 0.2,
+   "percent_exact": 0.1542004605987784
+  },
+  "per_package": {
+   "Clustal Omega": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0,
+    "max_cosine": 0.8135114908218384,
+    "package_functions": 719,
+    "package_tokens": 215337,
+    "package_truncated_functions": 16
+   },
+   "FAMSA": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0,
+    "max_cosine": 0.7997391819953918,
+    "package_functions": 1874,
+    "package_tokens": 428768,
+    "package_truncated_functions": 35
+   },
+   "Kalign": {
+    "functions_matched": 1,
+    "tokens_matched": 77,
+    "tokens_total": 49935,
+    "percent": 0.2,
+    "percent_exact": 0.1542004605987784,
+    "max_cosine": 0.8474113941192627,
+    "package_functions": 591,
+    "package_tokens": 162000,
+    "package_truncated_functions": 9
+   },
+   "MAFFT": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0,
+    "max_cosine": 0.7990947961807251,
+    "package_functions": 1361,
+    "package_tokens": 612557,
+    "package_truncated_functions": 103
+   },
+   "MUSCLE": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0,
+    "max_cosine": 0.7897599339485168,
+    "package_functions": 1257,
+    "package_tokens": 211316,
+    "package_truncated_functions": 3
+   }
+  },
+  "threshold_sweep_any": {
+   "0.75": {
+    "functions_matched": 11,
+    "tokens_matched": 1417,
+    "tokens_total": 49935,
+    "percent": 2.8,
+    "percent_exact": 2.837688995694403
+   },
+   "0.80": {
+    "functions_matched": 4,
+    "tokens_matched": 590,
+    "tokens_total": 49935,
+    "percent": 1.2,
+    "percent_exact": 1.1815359967958345
+   },
+   "0.82": {
+    "functions_matched": 1,
+    "tokens_matched": 77,
+    "tokens_total": 49935,
+    "percent": 0.2,
+    "percent_exact": 0.1542004605987784
+   },
+   "0.85": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0
+   },
+   "0.90": {
+    "functions_matched": 0,
+    "tokens_matched": 0,
+    "tokens_total": 49935,
+    "percent": 0.0,
+    "percent_exact": 0.0
+   }
+  },
+  "top_pairs": [
+   {
+    "cosine": 0.8474,
+    "supalign": {
+     "name": "horizontal_sum",
+     "file": "src/kernels.rs",
+     "lines": [
+      794,
+      800
+     ],
+     "tokens": 77
+    },
+    "package": "Kalign",
+    "package_function": {
+     "name": "hsum256_ps_avx",
+     "file": "kalign-3.6.0/lib/src/euclidean_dist.c",
+     "lines": [
+      192,
+      199
+     ],
+     "tokens": 41
+    }
+   },
+   {
+    "cosine": 0.8185,
+    "supalign": {
+     "name": "upgma",
+     "file": "src/tree.rs",
+     "lines": [
+      13,
+      46
+     ],
+     "tokens": 369
+    },
+    "package": "Kalign",
+    "package_function": {
+     "name": "upgma",
+     "file": "kalign-3.6.0/lib/src/bisectingKmeans.c",
+     "lines": [
+      794,
+      873
+     ],
+     "tokens": 448
+    }
+   },
+   {
+    "cosine": 0.8164,
+    "supalign": {
+     "name": "horizontal_sum",
+     "file": "src/kernels.rs",
+     "lines": [
+      794,
+      800
+     ],
+     "tokens": 77
+    },
+    "package": "Kalign",
+    "package_function": {
+     "name": "hsum_ps_sse3",
+     "file": "kalign-3.6.0/lib/src/euclidean_dist.c",
+     "lines": [
+      201,
+      208
+     ],
+     "tokens": 50
+    }
+   },
+   {
+    "cosine": 0.8135,
+    "supalign": {
+     "name": "exp_in_place",
+     "file": "src/kernels.rs",
+     "lines": [
+      612,
+      628
+     ],
+     "tokens": 51
+    },
+    "package": "Clustal Omega",
+    "package_function": {
+     "name": "FExp",
+     "file": "clustal-omega-1.2.4/src/squid/vectorops.c",
+     "lines": [
+      259,
+      264
+     ],
+     "tokens": 42
+    }
+   },
+   {
+    "cosine": 0.8099,
+    "supalign": {
+     "name": "exp_in_place",
+     "file": "src/kernels.rs",
+     "lines": [
+      1272,
+      1283
+     ],
+     "tokens": 93
+    },
+    "package": "Clustal Omega",
+    "package_function": {
+     "name": "FExp",
+     "file": "clustal-omega-1.2.4/src/squid/vectorops.c",
+     "lines": [
+      259,
+      264
+     ],
+     "tokens": 42
+    }
+   },
+   {
+    "cosine": 0.8033,
+    "supalign": {
+     "name": "upgma",
+     "file": "src/tree.rs",
+     "lines": [
+      13,
+      46
+     ],
+     "tokens": 369
+    },
+    "package": "Clustal Omega",
+    "package_function": {
+     "name": "MuscleUpgma2",
+     "file": "clustal-omega-1.2.4/src/clustal/muscle_upgma.c",
+     "lines": [
+      247,
+      501
+     ],
+     "tokens": 1229
+    }
+   },
+   {
+    "cosine": 0.7997,
+    "supalign": {
+     "name": "horizontal_sum",
+     "file": "src/kernels.rs",
+     "lines": [
+      794,
+      800
+     ],
+     "tokens": 77
+    },
+    "package": "FAMSA",
+    "package_function": {
+     "name": "hsum256",
+     "file": "libs/zlib-ng/zlib-ng-b392dbabcb7aa4816d88c290be643e4b6515e7be/arch/x86/adler32_avx2_p.h",
+     "lines": [
+      12,
+      18
+     ],
+     "tokens": 67
+    }
+   },
+   {
+    "cosine": 0.7991,
+    "supalign": {
+     "name": "log_add",
+     "file": "src/pairhmm.rs",
+     "lines": [
+      760,
+      771
+     ],
+     "tokens": 118
+    },
+    "package": "MAFFT",
+    "package_function": {
+     "name": "LOG_ADD",
+     "file": "mafft-v7.526/extensions/mxscarna_src/ScoreType.hpp",
+     "lines": [
+      258,
+      261
+     ],
+     "tokens": 72
+    }
+   },
+   {
+    "cosine": 0.7991,
+    "supalign": {
+     "name": "log_add",
+     "file": "src/pairhmm.rs",
+     "lines": [
+      760,
+      771
+     ],
+     "tokens": 118
+    },
+    "package": "MAFFT",
+    "package_function": {
+     "name": "LOG_ADD",
+     "file": "mafft-v7.526/extensions/mxscarna_src/probconsRNA/ScoreType.h",
+     "lines": [
+      257,
+      260
+     ],
+     "tokens": 72
+    }
+   },
+   {
+    "cosine": 0.7953,
+    "supalign": {
+     "name": "log_sum_exp",
+     "file": "src/pairhmm.rs",
+     "lines": [
+      866,
+      872
+     ],
+     "tokens": 88
+    },
+    "package": "Clustal Omega",
+    "package_function": {
+     "name": "FLogSum",
+     "file": "clustal-omega-1.2.4/src/squid/vectorops.c",
+     "lines": [
+      281,
+      294
+     ],
+     "tokens": 83
+    }
+   }
+  ],
+  "matched_pairs": [
+   {
+    "cosine": 0.8474,
+    "supalign": {
+     "name": "horizontal_sum",
+     "file": "src/kernels.rs",
+     "lines": [
+      794,
+      800
+     ],
+     "tokens": 77
+    },
+    "package": "Kalign",
+    "package_function": {
+     "name": "hsum256_ps_avx",
+     "file": "kalign-3.6.0/lib/src/euclidean_dist.c",
+     "lines": [
+      192,
+      199
+     ],
+     "tokens": 41
+    }
+   }
+  ],
+  "all_pairs_at_or_above_threshold": {
+   "Clustal Omega": 0,
+   "FAMSA": 0,
+   "Kalign": 1,
+   "MAFFT": 0,
+   "MUSCLE": 0
+  },
+  "functions": [
+   {
+    "name": "main",
+    "file": "examples/kernel_bench.rs",
+    "lines": [
+     5,
+     42
+    ],
+    "tokens": 361,
+    "best_cosine": 0.6587691307067871,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "from_upper",
+    "file": "src/consistency.rs",
+    "lines": [
+     20,
+     30
+    ],
+    "tokens": 161,
+    "best_cosine": 0.5992956161499023,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "pair_list",
+    "file": "src/consistency.rs",
+    "lines": [
+     43,
+     51
+    ],
+    "tokens": 69,
+    "best_cosine": 0.6824600696563721,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "relax",
+    "file": "src/consistency.rs",
+    "lines": [
+     81,
+     107
+    ],
+    "tokens": 149,
+    "best_cosine": 0.7198003530502319,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "similarities",
+    "file": "src/consistency.rs",
+    "lines": [
+     110,
+     121
+    ],
+    "tokens": 104,
+    "best_cosine": 0.6228660941123962,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "aligned_probabilities",
+    "file": "src/consistency.rs",
+    "lines": [
+     125,
+     140
+    ],
+    "tokens": 152,
+    "best_cosine": 0.6225361824035645,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "relax_pair",
+    "file": "src/consistency.rs",
+    "lines": [
+     155,
+     299
+    ],
+    "tokens": 1060,
+    "best_cosine": 0.7482318878173828,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "relax_reinforces_a_consistent_diagonal",
+    "file": "src/consistency.rs",
+    "lines": [
+     309,
+     345
+    ],
+    "tokens": 268,
+    "best_cosine": 0.699718713760376,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "new",
+    "file": "src/embed.rs",
+    "lines": [
+     30,
+     39
+    ],
+    "tokens": 77,
+    "best_cosine": 0.5475450158119202,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "subset",
+    "file": "src/embed.rs",
+    "lines": [
+     42,
+     45
+    ],
+    "tokens": 67,
+    "best_cosine": 0.5604839324951172,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "write",
+    "file": "src/embed.rs",
+    "lines": [
+     48,
+     62
+    ],
+    "tokens": 172,
+    "best_cosine": 0.5860784649848938,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "read",
+    "file": "src/embed.rs",
+    "lines": [
+     65,
+     124
+    ],
+    "tokens": 547,
+    "best_cosine": 0.5420505404472351,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "logit_bound",
+    "file": "src/embed.rs",
+    "lines": [
+     129,
+     131
+    ],
+    "tokens": 46,
+    "best_cosine": 0.6342248916625977,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "logits",
+    "file": "src/embed.rs",
+    "lines": [
+     140,
+     163
+    ],
+    "tokens": 326,
+    "best_cosine": 0.6006509065628052,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "transpose",
+    "file": "src/embed.rs",
+    "lines": [
+     166,
+     175
+    ],
+    "tokens": 98,
+    "best_cosine": 0.580561637878418,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "f32_to_half",
+    "file": "src/embed.rs",
+    "lines": [
+     179,
+     196
+    ],
+    "tokens": 126,
+    "best_cosine": 0.6123920679092407,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "half_to_f32",
+    "file": "src/embed.rs",
+    "lines": [
+     199,
+     215
+    ],
+    "tokens": 163,
+    "best_cosine": 0.6071269512176514,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "logits_are_scaled_dot_products",
+    "file": "src/embed.rs",
+    "lines": [
+     222,
+     236
+    ],
+    "tokens": 154,
+    "best_cosine": 0.6316083073616028,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "half_round_trip_is_close",
+    "file": "src/embed.rs",
+    "lines": [
+     239,
+     247
+    ],
+    "tokens": 71,
+    "best_cosine": 0.6338277459144592,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "read_accepts_unit_vectors_only",
+    "file": "src/embed.rs",
+    "lines": [
+     252,
+     267
+    ],
+    "tokens": 237,
+    "best_cosine": 0.5922410488128662,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "half_conversion_matches_known_values",
+    "file": "src/embed.rs",
+    "lines": [
+     270,
+     277
+    ],
+    "tokens": 69,
+    "best_cosine": 0.6280843019485474,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "take",
+    "file": "src/encoder.rs",
+    "lines": [
+     99,
+     104
+    ],
+    "tokens": 55,
+    "best_cosine": 0.50716233253479,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "linear",
+    "file": "src/encoder.rs",
+    "lines": [
+     106,
+     121
+    ],
+    "tokens": 103,
+    "best_cosine": 0.5445215106010437,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "new",
+    "file": "src/encoder.rs",
+    "lines": [
+     132,
+     170
+    ],
+    "tokens": 305,
+    "best_cosine": 0.4921257495880127,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "floats",
+    "file": "src/encoder.rs",
+    "lines": [
+     180,
+     192
+    ],
+    "tokens": 76,
+    "best_cosine": 0.5374852418899536,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "read",
+    "file": "src/encoder.rs",
+    "lines": [
+     220,
+     340
+    ],
+    "tokens": 917,
+    "best_cosine": 0.5049199461936951,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "write_packed",
+    "file": "src/encoder.rs",
+    "lines": [
+     347,
+     388
+    ],
+    "tokens": 341,
+    "best_cosine": 0.606831967830658,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "weights",
+    "file": "src/encoder.rs",
+    "lines": [
+     391,
+     397
+    ],
+    "tokens": 44,
+    "best_cosine": 0.515505313873291,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "apply",
+    "file": "src/encoder.rs",
+    "lines": [
+     404,
+     411
+    ],
+    "tokens": 103,
+    "best_cosine": 0.5532942414283752,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "normalise",
+    "file": "src/encoder.rs",
+    "lines": [
+     414,
+     422
+    ],
+    "tokens": 108,
+    "best_cosine": 0.6519724130630493,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "embed_all",
+    "file": "src/encoder.rs",
+    "lines": [
+     429,
+     525
+    ],
+    "tokens": 878,
+    "best_cosine": 0.5541708469390869,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "hidden_batch",
+    "file": "src/encoder.rs",
+    "lines": [
+     529,
+     608
+    ],
+    "tokens": 951,
+    "best_cosine": 0.6461837887763977,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "attention",
+    "file": "src/encoder.rs",
+    "lines": [
+     611,
+     684
+    ],
+    "tokens": 817,
+    "best_cosine": 0.5037830471992493,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "resize",
+    "file": "src/encoder.rs",
+    "lines": [
+     710,
+     716
+    ],
+    "tokens": 76,
+    "best_cosine": 0.5878444910049438,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "new",
+    "file": "src/encoder.rs",
+    "lines": [
+     727,
+     740
+    ],
+    "tokens": 136,
+    "best_cosine": 0.5550076961517334,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "rotate",
+    "file": "src/encoder.rs",
+    "lines": [
+     745,
+     754
+    ],
+    "tokens": 157,
+    "best_cosine": 0.597432017326355,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "add_normalised",
+    "file": "src/encoder.rs",
+    "lines": [
+     758,
+     772
+    ],
+    "tokens": 196,
+    "best_cosine": 0.6879264116287231,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "layer_norm",
+    "file": "src/encoder.rs",
+    "lines": [
+     775,
+     784
+    ],
+    "tokens": 199,
+    "best_cosine": 0.6312906742095947,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "write_raw",
+    "file": "src/encoder.rs",
+    "lines": [
+     791,
+     837
+    ],
+    "tokens": 310,
+    "best_cosine": 0.5941898226737976,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "raw_and_packed_files_give_the_same_unit_vectors",
+    "file": "src/encoder.rs",
+    "lines": [
+     840,
+     864
+    ],
+    "tokens": 336,
+    "best_cosine": 0.6337624788284302,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "long_sequences_are_tiled_and_blended",
+    "file": "src/encoder.rs",
+    "lines": [
+     867,
+     887
+    ],
+    "tokens": 269,
+    "best_cosine": 0.7333698272705078,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "read_fasta",
+    "file": "src/fasta.rs",
+    "lines": [
+     15,
+     44
+    ],
+    "tokens": 240,
+    "best_cosine": 0.7019788026809692,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "write_alignment",
+    "file": "src/fasta.rs",
+    "lines": [
+     51,
+     63
+    ],
+    "tokens": 136,
+    "best_cosine": 0.6630061268806458,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "lin4_mul",
+    "file": "src/kernels.rs",
+    "lines": [
+     12,
+     42
+    ],
+    "tokens": 184,
+    "best_cosine": 0.680237889289856,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin4",
+    "file": "src/kernels.rs",
+    "lines": [
+     47,
+     75
+    ],
+    "tokens": 163,
+    "best_cosine": 0.6497933864593506,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin2_add",
+    "file": "src/kernels.rs",
+    "lines": [
+     79,
+     97
+    ],
+    "tokens": 125,
+    "best_cosine": 0.6539552211761475,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "lin2",
+    "file": "src/kernels.rs",
+    "lines": [
+     101,
+     119
+    ],
+    "tokens": 104,
+    "best_cosine": 0.6231269836425781,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "mul_scaled",
+    "file": "src/kernels.rs",
+    "lines": [
+     123,
+     141
+    ],
+    "tokens": 96,
+    "best_cosine": 0.7108659148216248,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "axpy",
+    "file": "src/kernels.rs",
+    "lines": [
+     145,
+     162
+    ],
+    "tokens": 70,
+    "best_cosine": 0.6562759876251221,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "axpy4",
+    "file": "src/kernels.rs",
+    "lines": [
+     166,
+     184
+    ],
+    "tokens": 142,
+    "best_cosine": 0.6693817377090454,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "mul_in_place",
+    "file": "src/kernels.rs",
+    "lines": [
+     188,
+     193
+    ],
+    "tokens": 63,
+    "best_cosine": 0.6588059663772583,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "matmul_bt",
+    "file": "src/kernels.rs",
+    "lines": [
+     203,
+     242
+    ],
+    "tokens": 374,
+    "best_cosine": 0.6230077743530273,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "dot_rows",
+    "file": "src/kernels.rs",
+    "lines": [
+     247,
+     272
+    ],
+    "tokens": 146,
+    "best_cosine": 0.6863906979560852,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "pack_weights",
+    "file": "src/kernels.rs",
+    "lines": [
+     294,
+     304
+    ],
+    "tokens": 132,
+    "best_cosine": 0.5838951468467712,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "matmul_packed",
+    "file": "src/kernels.rs",
+    "lines": [
+     313,
+     377
+    ],
+    "tokens": 584,
+    "best_cosine": 0.6052521467208862,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "tile_6x16",
+    "file": "src/kernels.rs",
+    "lines": [
+     381,
+     410
+    ],
+    "tokens": 160,
+    "best_cosine": 0.6395739912986755,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "gelu_in_place",
+    "file": "src/kernels.rs",
+    "lines": [
+     413,
+     429
+    ],
+    "tokens": 51,
+    "best_cosine": 0.5620827078819275,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "weighted_max_sum",
+    "file": "src/kernels.rs",
+    "lines": [
+     433,
+     451
+    ],
+    "tokens": 89,
+    "best_cosine": 0.5780550241470337,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "sum3",
+    "file": "src/kernels.rs",
+    "lines": [
+     455,
+     473
+    ],
+    "tokens": 89,
+    "best_cosine": 0.6655226945877075,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "dot",
+    "file": "src/kernels.rs",
+    "lines": [
+     477,
+     494
+    ],
+    "tokens": 63,
+    "best_cosine": 0.7547003030776978,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "dot3",
+    "file": "src/kernels.rs",
+    "lines": [
+     498,
+     516
+    ],
+    "tokens": 89,
+    "best_cosine": 0.7283808588981628,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "scan_forward",
+    "file": "src/kernels.rs",
+    "lines": [
+     525,
+     542
+    ],
+    "tokens": 77,
+    "best_cosine": 0.6220809817314148,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "scan_backward",
+    "file": "src/kernels.rs",
+    "lines": [
+     547,
+     564
+    ],
+    "tokens": 77,
+    "best_cosine": 0.6278126835823059,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "for_blocks_above",
+    "file": "src/kernels.rs",
+    "lines": [
+     570,
+     608
+    ],
+    "tokens": 238,
+    "best_cosine": 0.5923919081687927,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "exp_in_place",
+    "file": "src/kernels.rs",
+    "lines": [
+     612,
+     628
+    ],
+    "tokens": 51,
+    "best_cosine": 0.8135114908218384,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "lin4_mul",
+    "file": "src/kernels.rs",
+    "lines": [
+     639,
+     654
+    ],
+    "tokens": 118,
+    "best_cosine": 0.6743544936180115,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "lin4",
+    "file": "src/kernels.rs",
+    "lines": [
+     657,
+     671
+    ],
+    "tokens": 104,
+    "best_cosine": 0.6424345374107361,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin2_add",
+    "file": "src/kernels.rs",
+    "lines": [
+     673,
+     677
+    ],
+    "tokens": 79,
+    "best_cosine": 0.66916823387146,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "lin2",
+    "file": "src/kernels.rs",
+    "lines": [
+     679,
+     683
+    ],
+    "tokens": 67,
+    "best_cosine": 0.6481183767318726,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "mul_scaled",
+    "file": "src/kernels.rs",
+    "lines": [
+     685,
+     689
+    ],
+    "tokens": 61,
+    "best_cosine": 0.702174723148346,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "axpy",
+    "file": "src/kernels.rs",
+    "lines": [
+     691,
+     695
+    ],
+    "tokens": 53,
+    "best_cosine": 0.6415746212005615,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "axpy4",
+    "file": "src/kernels.rs",
+    "lines": [
+     697,
+     701
+    ],
+    "tokens": 108,
+    "best_cosine": 0.6685429811477661,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "weighted_max_sum",
+    "file": "src/kernels.rs",
+    "lines": [
+     703,
+     709
+    ],
+    "tokens": 70,
+    "best_cosine": 0.5978261828422546,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "sum3",
+    "file": "src/kernels.rs",
+    "lines": [
+     711,
+     717
+    ],
+    "tokens": 73,
+    "best_cosine": 0.6289987564086914,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "dot",
+    "file": "src/kernels.rs",
+    "lines": [
+     719,
+     725
+    ],
+    "tokens": 61,
+    "best_cosine": 0.7809539437294006,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "dot3",
+    "file": "src/kernels.rs",
+    "lines": [
+     727,
+     733
+    ],
+    "tokens": 73,
+    "best_cosine": 0.7155907154083252,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "scan_forward",
+    "file": "src/kernels.rs",
+    "lines": [
+     735,
+     741
+    ],
+    "tokens": 68,
+    "best_cosine": 0.6193287968635559,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "scan_backward",
+    "file": "src/kernels.rs",
+    "lines": [
+     743,
+     749
+    ],
+    "tokens": 74,
+    "best_cosine": 0.6248143315315247,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "gelu",
+    "file": "src/kernels.rs",
+    "lines": [
+     753,
+     761
+    ],
+    "tokens": 104,
+    "best_cosine": 0.60638427734375,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "exp",
+    "file": "src/kernels.rs",
+    "lines": [
+     764,
+     772
+    ],
+    "tokens": 109,
+    "best_cosine": 0.7897599339485168,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "horizontal_sum",
+    "file": "src/kernels.rs",
+    "lines": [
+     794,
+     800
+    ],
+    "tokens": 77,
+    "best_cosine": 0.8474113941192627,
+    "best_package": "Kalign",
+    "matched": true
+   },
+   {
+    "name": "lin4_mul",
+    "file": "src/kernels.rs",
+    "lines": [
+     803,
+     848
+    ],
+    "tokens": 261,
+    "best_cosine": 0.6889966726303101,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin4",
+    "file": "src/kernels.rs",
+    "lines": [
+     851,
+     894
+    ],
+    "tokens": 237,
+    "best_cosine": 0.6965201497077942,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin2_add",
+    "file": "src/kernels.rs",
+    "lines": [
+     896,
+     907
+    ],
+    "tokens": 175,
+    "best_cosine": 0.679806113243103,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "lin2",
+    "file": "src/kernels.rs",
+    "lines": [
+     909,
+     922
+    ],
+    "tokens": 150,
+    "best_cosine": 0.6373224258422852,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "mul_scaled",
+    "file": "src/kernels.rs",
+    "lines": [
+     924,
+     937
+    ],
+    "tokens": 131,
+    "best_cosine": 0.7082332372665405,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "axpy",
+    "file": "src/kernels.rs",
+    "lines": [
+     939,
+     956
+    ],
+    "tokens": 200,
+    "best_cosine": 0.6755210161209106,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "axpy4",
+    "file": "src/kernels.rs",
+    "lines": [
+     958,
+     980
+    ],
+    "tokens": 261,
+    "best_cosine": 0.6751607656478882,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "weighted_max_sum",
+    "file": "src/kernels.rs",
+    "lines": [
+     982,
+     991
+    ],
+    "tokens": 130,
+    "best_cosine": 0.6114947199821472,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "sum3",
+    "file": "src/kernels.rs",
+    "lines": [
+     993,
+     1005
+    ],
+    "tokens": 134,
+    "best_cosine": 0.7220200896263123,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "dot",
+    "file": "src/kernels.rs",
+    "lines": [
+     1007,
+     1017
+    ],
+    "tokens": 147,
+    "best_cosine": 0.7560195326805115,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "dot3",
+    "file": "src/kernels.rs",
+    "lines": [
+     1019,
+     1028
+    ],
+    "tokens": 130,
+    "best_cosine": 0.7458078861236572,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "taps",
+    "file": "src/kernels.rs",
+    "lines": [
+     1032,
+     1040
+    ],
+    "tokens": 78,
+    "best_cosine": 0.6519089937210083,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "scan_forward",
+    "file": "src/kernels.rs",
+    "lines": [
+     1042,
+     1062
+    ],
+    "tokens": 237,
+    "best_cosine": 0.6210736632347107,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "scan_backward",
+    "file": "src/kernels.rs",
+    "lines": [
+     1064,
+     1092
+    ],
+    "tokens": 286,
+    "best_cosine": 0.632851243019104,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "exp8",
+    "file": "src/kernels.rs",
+    "lines": [
+     1096,
+     1121
+    ],
+    "tokens": 187,
+    "best_cosine": 0.7366849184036255,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "gelu_in_place",
+    "file": "src/kernels.rs",
+    "lines": [
+     1123,
+     1160
+    ],
+    "tokens": 294,
+    "best_cosine": 0.5936388373374939,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "tile_6x16",
+    "file": "src/kernels.rs",
+    "lines": [
+     1164,
+     1214
+    ],
+    "tokens": 506,
+    "best_cosine": 0.6398663520812988,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "dot_rows",
+    "file": "src/kernels.rs",
+    "lines": [
+     1218,
+     1270
+    ],
+    "tokens": 533,
+    "best_cosine": 0.6651825904846191,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "exp_in_place",
+    "file": "src/kernels.rs",
+    "lines": [
+     1272,
+     1283
+    ],
+    "tokens": 93,
+    "best_cosine": 0.8099239468574524,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "next",
+    "file": "src/kernels.rs",
+    "lines": [
+     1292,
+     1298
+    ],
+    "tokens": 51,
+    "best_cosine": 0.666195809841156,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "close",
+    "file": "src/kernels.rs",
+    "lines": [
+     1304,
+     1312
+    ],
+    "tokens": 90,
+    "best_cosine": 0.6439135074615479,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "kernels_match_portable_versions",
+    "file": "src/kernels.rs",
+    "lines": [
+     1315,
+     1375
+    ],
+    "tokens": 874,
+    "best_cosine": 0.6565088629722595,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "matmul_and_gelu_match_reference",
+    "file": "src/kernels.rs",
+    "lines": [
+     1378,
+     1451
+    ],
+    "tokens": 709,
+    "best_cosine": 0.642860472202301,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "blocks_above_threshold_are_visited",
+    "file": "src/kernels.rs",
+    "lines": [
+     1454,
+     1463
+    ],
+    "tokens": 113,
+    "best_cosine": 0.6254069805145264,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "main",
+    "file": "src/main.rs",
+    "lines": [
+     21,
+     29
+    ],
+    "tokens": 41,
+    "best_cosine": 0.6021925210952759,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "run",
+    "file": "src/main.rs",
+    "lines": [
+     31,
+     179
+    ],
+    "tokens": 1248,
+    "best_cosine": 0.7083152532577515,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "embeddings_from_server",
+    "file": "src/main.rs",
+    "lines": [
+     187,
+     220
+    ],
+    "tokens": 361,
+    "best_cosine": 0.4791554808616638,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "read_refs",
+    "file": "src/pairbench.rs",
+    "lines": [
+     27,
+     49
+    ],
+    "tokens": 208,
+    "best_cosine": 0.5594540238380432,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "add",
+    "file": "src/pairbench.rs",
+    "lines": [
+     66,
+     78
+    ],
+    "tokens": 106,
+    "best_cosine": 0.5877770781517029,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "run",
+    "file": "src/pairbench.rs",
+    "lines": [
+     91,
+     199
+    ],
+    "tokens": 950,
+    "best_cosine": 0.636063814163208,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "flank_weights",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     59,
+     70
+    ],
+    "tokens": 119,
+    "best_cosine": 0.6359802484512329,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "emissions_mut",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     100,
+     103
+    ],
+    "tokens": 48,
+    "best_cosine": 0.591078519821167,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "posterior",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     125,
+     152
+    ],
+    "tokens": 202,
+    "best_cosine": 0.7364599704742432,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "rebuild_gap_rows",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     205,
+     227
+    ],
+    "tokens": 192,
+    "best_cosine": 0.6600087881088257,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "worst_deviation",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     230,
+     237
+    ],
+    "tokens": 48,
+    "best_cosine": 0.5868323445320129,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "ends_before",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     240,
+     248
+    ],
+    "tokens": 71,
+    "best_cosine": 0.6029123663902283,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "posterior_scaled",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     252,
+     554
+    ],
+    "tokens": 2875,
+    "best_cosine": 0.6864256262779236,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "posterior_scaled_f64",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     558,
+     745
+    ],
+    "tokens": 1941,
+    "best_cosine": 0.6691899299621582,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "log1p_exp_table",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     748,
+     755
+    ],
+    "tokens": 85,
+    "best_cosine": 0.7234811782836914,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "log_add",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     760,
+     771
+    ],
+    "tokens": 118,
+    "best_cosine": 0.7990947961807251,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "posterior_log_space",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     775,
+     864
+    ],
+    "tokens": 1072,
+    "best_cosine": 0.7049607634544373,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "log_sum_exp",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     866,
+     872
+    ],
+    "tokens": 88,
+    "best_cosine": 0.7952700257301331,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "e",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     892,
+     894
+    ],
+    "tokens": 40,
+    "best_cosine": 0.6246084570884705,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "walk",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     897,
+     936
+    ],
+    "tokens": 426,
+    "best_cosine": 0.6268982887268066,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "brute_force",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     939,
+     961
+    ],
+    "tokens": 207,
+    "best_cosine": 0.6491093039512634,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "next",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     966,
+     972
+    ],
+    "tokens": 51,
+    "best_cosine": 0.666195809841156,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "posterior_matches_brute_force_enumeration",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     976,
+     1024
+    ],
+    "tokens": 452,
+    "best_cosine": 0.6472797393798828,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "log_space_posterior",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1027,
+     1033
+    ],
+    "tokens": 57,
+    "best_cosine": 0.6831367015838623,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "dense",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1035,
+     1044
+    ],
+    "tokens": 96,
+    "best_cosine": 0.603644847869873,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "log_space_routine_matches_brute_force_enumeration",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1047,
+     1068
+    ],
+    "tokens": 262,
+    "best_cosine": 0.6676045656204224,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "double_precision_routine_matches_brute_force_enumeration",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1071,
+     1103
+    ],
+    "tokens": 331,
+    "best_cosine": 0.6815987825393677,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "crossed_blocks",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1107,
+     1115
+    ],
+    "tokens": 95,
+    "best_cosine": 0.6404336094856262,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "non_collinear_alternatives_fall_back_to_log_space",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1118,
+     1155
+    ],
+    "tokens": 263,
+    "best_cosine": 0.6497859954833984,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "anchored_crossed_blocks",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1159,
+     1173
+    ],
+    "tokens": 158,
+    "best_cosine": 0.677658200263977,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "shared_anchors_do_not_hide_a_lost_alternative",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1179,
+     1227
+    ],
+    "tokens": 346,
+    "best_cosine": 0.6166616678237915,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "smallest_supported_emissions_keep_both_alignments",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1232,
+     1250
+    ],
+    "tokens": 179,
+    "best_cosine": 0.6637932062149048,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "long_insertion_keeps_every_row_complete",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1256,
+     1292
+    ],
+    "tokens": 379,
+    "best_cosine": 0.6451725363731384,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "peaked_emissions_match_log_space_reference",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1295,
+     1337
+    ],
+    "tokens": 359,
+    "best_cosine": 0.6434728503227234,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "long_pair_stays_finite_and_rows_sum_to_at_most_one",
+    "file": "src/pairhmm.rs",
+    "lines": [
+     1340,
+     1381
+    ],
+    "tokens": 299,
+    "best_cosine": 0.6108207106590271,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "default",
+    "file": "src/params.rs",
+    "lines": [
+     74,
+     110
+    ],
+    "tokens": 143,
+    "best_cosine": 0.6179995536804199,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "use_embedding_defaults",
+    "file": "src/params.rs",
+    "lines": [
+     117,
+     133
+    ],
+    "tokens": 83,
+    "best_cosine": 0.678056001663208,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "validate",
+    "file": "src/params.rs",
+    "lines": [
+     145,
+     231
+    ],
+    "tokens": 646,
+    "best_cosine": 0.6245983242988586,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "apply_file",
+    "file": "src/params.rs",
+    "lines": [
+     234,
+     242
+    ],
+    "tokens": 78,
+    "best_cosine": 0.4622979164123535,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "set",
+    "file": "src/params.rs",
+    "lines": [
+     245,
+     292
+    ],
+    "tokens": 475,
+    "best_cosine": 0.5219547152519226,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "defaults_and_presets_are_valid_and_bad_settings_are_rejected",
+    "file": "src/params.rs",
+    "lines": [
+     300,
+     324
+    ],
+    "tokens": 210,
+    "best_cosine": 0.5966364145278931,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "align",
+    "file": "src/pipeline.rs",
+    "lines": [
+     30,
+     114
+    ],
+    "tokens": 752,
+    "best_cosine": 0.6948580145835876,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "new",
+    "file": "src/pipeline.rs",
+    "lines": [
+     130,
+     165
+    ],
+    "tokens": 209,
+    "best_cosine": 0.6387135982513428,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "posterior",
+    "file": "src/pipeline.rs",
+    "lines": [
+     170,
+     187
+    ],
+    "tokens": 199,
+    "best_cosine": 0.7489471435546875,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "fill_emissions",
+    "file": "src/pipeline.rs",
+    "lines": [
+     190,
+     219
+    ],
+    "tokens": 337,
+    "best_cosine": 0.6471489667892456,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "summary",
+    "file": "src/pipeline.rs",
+    "lines": [
+     223,
+     245
+    ],
+    "tokens": 209,
+    "best_cosine": 0.5693997740745544,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "align_core",
+    "file": "src/pipeline.rs",
+    "lines": [
+     258,
+     311
+    ],
+    "tokens": 457,
+    "best_cosine": 0.6423294544219971,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "align_large",
+    "file": "src/pipeline.rs",
+    "lines": [
+     314,
+     378
+    ],
+    "tokens": 761,
+    "best_cosine": 0.6565274596214294,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "select_core",
+    "file": "src/pipeline.rs",
+    "lines": [
+     384,
+     433
+    ],
+    "tokens": 547,
+    "best_cosine": 0.6280691027641296,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "nearest",
+    "file": "src/pipeline.rs",
+    "lines": [
+     436,
+     454
+    ],
+    "tokens": 170,
+    "best_cosine": 0.6331546306610107,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "relax_to_hubs",
+    "file": "src/pipeline.rs",
+    "lines": [
+     458,
+     520
+    ],
+    "tokens": 532,
+    "best_cosine": 0.6190789341926575,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "assemble",
+    "file": "src/pipeline.rs",
+    "lines": [
+     526,
+     599
+    ],
+    "tokens": 605,
+    "best_cosine": 0.5774054527282715,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "insert_runs",
+    "file": "src/pipeline.rs",
+    "lines": [
+     602,
+     624
+    ],
+    "tokens": 204,
+    "best_cosine": 0.556345522403717,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "report",
+    "file": "src/pipeline.rs",
+    "lines": [
+     627,
+     631
+    ],
+    "tokens": 45,
+    "best_cosine": 0.6389808654785156,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "distances",
+    "file": "src/pipeline.rs",
+    "lines": [
+     634,
+     656
+    ],
+    "tokens": 197,
+    "best_cosine": 0.6832295656204224,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "insert_runs_assign_slots_by_neighbouring_matches",
+    "file": "src/pipeline.rs",
+    "lines": [
+     663,
+     669
+    ],
+    "tokens": 100,
+    "best_cosine": 0.5854388475418091,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "record",
+    "file": "src/pipeline.rs",
+    "lines": [
+     671,
+     676
+    ],
+    "tokens": 40,
+    "best_cosine": 0.5615909695625305,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "ungapped",
+    "file": "src/pipeline.rs",
+    "lines": [
+     678,
+     680
+    ],
+    "tokens": 42,
+    "best_cosine": 0.7464233636856079,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "small_and_large_modes_keep_every_residue_and_align_identical_sequences",
+    "file": "src/pipeline.rs",
+    "lines": [
+     683,
+     731
+    ],
+    "tokens": 348,
+    "best_cosine": 0.7084643244743347,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "second_pair_model_applies_only_when_requested",
+    "file": "src/pipeline.rs",
+    "lines": [
+     734,
+     764
+    ],
+    "tokens": 265,
+    "best_cosine": 0.6336340308189392,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "empty_and_tiny_sequences_are_handled",
+    "file": "src/pipeline.rs",
+    "lines": [
+     767,
+     784
+    ],
+    "tokens": 197,
+    "best_cosine": 0.6719897389411926,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "embedding_scores_out_of_range_are_refused",
+    "file": "src/pipeline.rs",
+    "lines": [
+     789,
+     799
+    ],
+    "tokens": 142,
+    "best_cosine": 0.5897572636604309,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "leaf",
+    "file": "src/progressive.rs",
+    "lines": [
+     19,
+     25
+    ],
+    "tokens": 49,
+    "best_cosine": 0.5629779696464539,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "progressive",
+    "file": "src/progressive.rs",
+    "lines": [
+     36,
+     52
+    ],
+    "tokens": 69,
+    "best_cosine": 0.6289496421813965,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "build",
+    "file": "src/progressive.rs",
+    "lines": [
+     54,
+     71
+    ],
+    "tokens": 142,
+    "best_cosine": 0.5862019658088684,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "refine",
+    "file": "src/progressive.rs",
+    "lines": [
+     80,
+     113
+    ],
+    "tokens": 265,
+    "best_cosine": 0.6680362820625305,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "restrict",
+    "file": "src/progressive.rs",
+    "lines": [
+     117,
+     139
+    ],
+    "tokens": 203,
+    "best_cosine": 0.5197010040283203,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "merge",
+    "file": "src/progressive.rs",
+    "lines": [
+     145,
+     177
+    ],
+    "tokens": 337,
+    "best_cosine": 0.5852766633033752,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "active_columns",
+    "file": "src/progressive.rs",
+    "lines": [
+     180,
+     193
+    ],
+    "tokens": 133,
+    "best_cosine": 0.5626914501190186,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "dense_index",
+    "file": "src/progressive.rs",
+    "lines": [
+     196,
+     206
+    ],
+    "tokens": 86,
+    "best_cosine": 0.596500039100647,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "column_dp",
+    "file": "src/progressive.rs",
+    "lines": [
+     213,
+     239
+    ],
+    "tokens": 228,
+    "best_cosine": 0.6698081493377686,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "trace_steps",
+    "file": "src/progressive.rs",
+    "lines": [
+     243,
+     267
+    ],
+    "tokens": 211,
+    "best_cosine": 0.6931255459785461,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "apply_steps",
+    "file": "src/progressive.rs",
+    "lines": [
+     272,
+     321
+    ],
+    "tokens": 453,
+    "best_cosine": 0.5546321868896484,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "align_to_columns",
+    "file": "src/progressive.rs",
+    "lines": [
+     326,
+     343
+    ],
+    "tokens": 126,
+    "best_cosine": 0.6385679841041565,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "render",
+    "file": "src/progressive.rs",
+    "lines": [
+     346,
+     356
+    ],
+    "tokens": 128,
+    "best_cosine": 0.6023892164230347,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "merge_matches_supported_columns_and_keeps_all_residues",
+    "file": "src/progressive.rs",
+    "lines": [
+     366,
+     389
+    ],
+    "tokens": 310,
+    "best_cosine": 0.6323782205581665,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "restrict_drops_empty_columns_and_keeps_order",
+    "file": "src/progressive.rs",
+    "lines": [
+     392,
+     402
+    ],
+    "tokens": 130,
+    "best_cosine": 0.5941988229751587,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "with_rows",
+    "file": "src/sparse.rs",
+    "lines": [
+     18,
+     28
+    ],
+    "tokens": 61,
+    "best_cosine": 0.5868865251541138,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "row",
+    "file": "src/sparse.rs",
+    "lines": [
+     42,
+     46
+    ],
+    "tokens": 72,
+    "best_cosine": 0.5911315679550171,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "root_mean_square",
+    "file": "src/sparse.rs",
+    "lines": [
+     55,
+     95
+    ],
+    "tokens": 364,
+    "best_cosine": 0.6401979327201843,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "cap_open_row",
+    "file": "src/sparse.rs",
+    "lines": [
+     99,
+     115
+    ],
+    "tokens": 193,
+    "best_cosine": 0.5879213809967041,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "transpose",
+    "file": "src/sparse.rs",
+    "lines": [
+     126,
+     154
+    ],
+    "tokens": 227,
+    "best_cosine": 0.7205736041069031,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "root_mean_square_merges_rows_and_drops_small_entries",
+    "file": "src/sparse.rs",
+    "lines": [
+     162,
+     186
+    ],
+    "tokens": 276,
+    "best_cosine": 0.6691727638244629,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "root_mean_square_keeps_tiny_values_and_the_last_column",
+    "file": "src/sparse.rs",
+    "lines": [
+     189,
+     211
+    ],
+    "tokens": 248,
+    "best_cosine": 0.6455003023147583,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "root_mean_square_rejects_different_shapes",
+    "file": "src/sparse.rs",
+    "lines": [
+     215,
+     221
+    ],
+    "tokens": 59,
+    "best_cosine": 0.6829949617385864,
+    "best_package": "FAMSA",
+    "matched": false
+   },
+   {
+    "name": "cap_keeps_largest_entries_in_column_order",
+    "file": "src/sparse.rs",
+    "lines": [
+     224,
+     232
+    ],
+    "tokens": 119,
+    "best_cosine": 0.6163522601127625,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "transpose_round_trips",
+    "file": "src/sparse.rs",
+    "lines": [
+     235,
+     251
+    ],
+    "tokens": 167,
+    "best_cosine": 0.7111770510673523,
+    "best_package": "MAFFT",
+    "matched": false
+   },
+   {
+    "name": "encode",
+    "file": "src/subst.rs",
+    "lines": [
+     65,
+     72
+    ],
+    "tokens": 96,
+    "best_cosine": 0.686051070690155,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "blosum62_odds",
+    "file": "src/subst.rs",
+    "lines": [
+     75,
+     88
+    ],
+    "tokens": 110,
+    "best_cosine": 0.7404665350914001,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "gonnet250_odds",
+    "file": "src/subst.rs",
+    "lines": [
+     92,
+     101
+    ],
+    "tokens": 97,
+    "best_cosine": 0.6015440225601196,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "gonnet250_is_symmetric_with_known_entries",
+    "file": "src/subst.rs",
+    "lines": [
+     108,
+     130
+    ],
+    "tokens": 338,
+    "best_cosine": 0.6387484073638916,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "blosum62_is_symmetric_with_known_entries",
+    "file": "src/subst.rs",
+    "lines": [
+     133,
+     151
+    ],
+    "tokens": 241,
+    "best_cosine": 0.7509089708328247,
+    "best_package": "MUSCLE",
+    "matched": false
+   },
+   {
+    "name": "upgma",
+    "file": "src/tree.rs",
+    "lines": [
+     13,
+     46
+    ],
+    "tokens": 369,
+    "best_cosine": 0.8184710144996643,
+    "best_package": "Kalign",
+    "matched": false
+   },
+   {
+    "name": "weights",
+    "file": "src/tree.rs",
+    "lines": [
+     51,
+     84
+    ],
+    "tokens": 371,
+    "best_cosine": 0.6473411321640015,
+    "best_package": "Clustal Omega",
+    "matched": false
+   },
+   {
+    "name": "upgma_joins_closest_pair_first_and_weights_isolated_leaf_higher",
+    "file": "src/tree.rs",
+    "lines": [
+     92,
+     108
+    ],
+    "tokens": 188,
+    "best_cosine": 0.7131675481796265,
+    "best_package": "Kalign",
+    "matched": false
+   }
+  ],
+  "reference_range_0.82": {
+   "pilot_function_output": {
+    "packages": {
+     "Clustal Omega": 17.4,
+     "FAMSA": 3.4,
+     "Kalign": 8.9,
+     "MAFFT": 8.6,
+     "MUSCLE": 7.1
+    },
+    "min": 3.4,
+    "median": 8.6,
+    "max": 17.4
+   },
+   "counts": {
+    "Clustal Omega": {
+     "functions_matched": 96,
+     "tokens_matched": 37369,
+     "tokens_total": 215337,
+     "percent": 17.4,
+     "percent_exact": 17.35372927086381
+    },
+    "FAMSA": {
+     "functions_matched": 19,
+     "tokens_matched": 14604,
+     "tokens_total": 428768,
+     "percent": 3.4,
+     "percent_exact": 3.4060377640122397
+    },
+    "Kalign": {
+     "functions_matched": 51,
+     "tokens_matched": 14429,
+     "tokens_total": 162000,
+     "percent": 8.9,
+     "percent_exact": 8.90679012345679
+    },
+    "MAFFT": {
+     "functions_matched": 81,
+     "tokens_matched": 52534,
+     "tokens_total": 612557,
+     "percent": 8.6,
+     "percent_exact": 8.576181481886584
+    },
+    "MUSCLE": {
+     "functions_matched": 92,
+     "tokens_matched": 14926,
+     "tokens_total": 211316,
+     "percent": 7.1,
+     "percent_exact": 7.063355354066895
+    }
+   }
+  },
+  "extraction": {
+   "functions_extracted": 223,
+   "functions_kept": 200,
+   "functions_dropped_below_min": 23,
+   "token_weight_kept": 49935,
+   "token_weight_dropped": 659,
+   "files": 16,
+   "truncated_functions": 2
+  },
+  "cache_reuse": {
+   "Clustal Omega": "scratch cache",
+   "FAMSA": "scratch cache",
+   "Kalign": "scratch cache",
+   "MAFFT": "scratch cache",
+   "MUSCLE": "scratch cache",
+   "tool": "missing, embedded in this run"
+  },
+  "package_roots": {
+   "Clustal Omega": "sources/clustal-omega",
+   "FAMSA": "sources/famsa",
+   "Kalign": "sources/kalign",
+   "MAFFT": "sources/mafft",
+   "MUSCLE": "sources/muscle"
+  },
+  "timings": {
+   "embed_s": 12.0,
+   "total_s": 13.1
+  },
+  "versions": {
+   "torch": "2.15.0",
+   "transformers": "5.22.2",
+   "sentence-transformers": "6.3.0",
+   "tokenizers": "0.23.3",
+   "tree-sitter": "0.26.1",
+   "tree-sitter-c": "0.24.2",
+   "tree-sitter-cpp": "0.23.4",
+   "tree-sitter-python": "0.25.0",
+   "tree-sitter-rust": "0.24.2",
+   "tree-sitter-go": "0.25.0",
+   "tree-sitter-java": "0.23.5",
+   "pygments": "2.21.0",
+   "numpy": "2.5.4"
+  },
+  "python": "3.12.13",
+  "device_check_cpu_float32": {
+   "any_0.82": {
+    "functions_matched": 1,
+    "tokens_matched": 77,
+    "tokens_total": 49935,
+    "percent": 0.2,
+    "percent_exact": 0.1542004605987784
+   },
+   "threshold_sweep_any": {
+    "0.75": {
+     "functions_matched": 11,
+     "tokens_matched": 1417,
+     "tokens_total": 49935,
+     "percent": 2.8,
+     "percent_exact": 2.837688995694403
+    },
+    "0.80": {
+     "functions_matched": 4,
+     "tokens_matched": 590,
+     "tokens_total": 49935,
+     "percent": 1.2,
+     "percent_exact": 1.1815359967958345
+    },
+    "0.82": {
+     "functions_matched": 1,
+     "tokens_matched": 77,
+     "tokens_total": 49935,
+     "percent": 0.2,
+     "percent_exact": 0.1542004605987784
+    },
+    "0.85": {
+     "functions_matched": 0,
+     "tokens_matched": 0,
+     "tokens_total": 49935,
+     "percent": 0.0,
+     "percent_exact": 0.0
+    },
+    "0.90": {
+     "functions_matched": 0,
+     "tokens_matched": 0,
+     "tokens_total": 49935,
+     "percent": 0.0,
+     "percent_exact": 0.0
+    }
+   },
+   "max_abs_difference_best_cosine_vs_gpu": 0.00041860342025756836
+  }
+ },
+ "pilot_report_context": {
+  "reference_range_msa": {
+   "file": "nelli-bio-bench/.claude/worktrees/cc-20261112-095421-5828/work/code-overlap/pilot/repos-semantic.json",
+   "field": "reference_range.msa",
+   "value": {
+    "max": 17.4,
+    "median": 8.6,
+    "min": 3.4,
+    "packages": {
+     "Clustal Omega": 17.4,
+     "FAMSA": 3.4,
+     "Kalign": 8.9,
+     "MAFFT": 8.6,
+     "MUSCLE": 7.1
+    }
+   },
+   "threshold": 0.82
+  },
+  "unrelated_category_noise": {
+   "file": "nelli-bio-bench/.claude/worktrees/cc-20261112-095421-5828/work/code-overlap/pilot/repos-semantic.json",
+   "fields": "method.noise_floor_median, method.noise_floor_p95, method.noise_floor_samples, method.calibration[threshold=0.82]",
+   "threshold": 0.82,
+   "median_percent": 0.0,
+   "p95_percent": 1.25,
+   "samples": 9000,
+   "calibration_at_0.82": {
+    "median": 0.0,
+    "p95": 1.25,
+    "threshold": 0.82
+   },
+   "older_report": {
+    "file": "nelli-bio-bench/.claude/worktrees/cc-20261112-095421-5828/work/code-overlap/pilot/semantic.json",
+    "field": "method.calibration[threshold=0.82]; method.threshold is 0.81 there",
+    "calibration_at_0.82": {
+     "median": 0.0,
+     "p95": 1.04,
+     "threshold": 0.82
+    },
+    "samples": 6861
+   }
+  },
+  "arena_msa_tools": {
+   "plaitmsa": {
+    "file": "nelli-bio-bench/.claude/worktrees/cc-20261112-095421-5828/work/code-overlap/pilot/repos-semantic.json",
+    "field": "tools[msa/agent/claude-fable-5-2/15ec08e8d848f91917a9e5b6d0f59b3c9d933e3bfdfe90d4a9ea51e2d14512c7]",
+    "catalog_key_source": "overlay/msa/msa-plaitmsa.json (catalog_key of github.com/biocode-arena/msa-plaitmsa)",
+    "value": {
+     "any": 20.3,
+     "similar": [
+      {
+       "package": "FAMSA",
+       "percent": 17.3
+      },
+      {
+       "package": "Kalign",
+       "percent": 17.3
+      },
+      {
+       "package": "MUSCLE",
+       "percent": 16.7
+      },
+      {
+       "package": "MAFFT",
+       "percent": 15.6
+      },
+      {
+       "package": "Clustal Omega",
+       "percent": 13.7
+      }
+     ],
+     "unit_tokens": 16437,
+     "units": 20
+    }
+   },
+   "all_msa_agent_tools_in_report": {
+    "field": "tools[msa/agent/*].any",
+    "count": 27,
+    "min_percent": 0.0,
+    "median_percent": 20.3,
+    "max_percent": 58.6
+   }
+  }
+ },
+ "method": {
+  "token": "exact k-gram measure, scripts/code_overlap.py of the benchmark; k=40, min_distinct=8 from website/code-overlap.json",
+  "semantic": "outermost function definitions (tree-sitter), comments removed, names kept, >=40 normalized tokens, Qwen/Qwen3-Embedding-0.6B revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3, no prompt, 2048 model-token truncation, normalized vectors, matched if max cosine >= 0.82, share = matched token weight / token weight of kept functions",
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+  "threshold": 0.82,
+  "min_function_tokens": 40,
+  "truncation_model_tokens": 2048
+ }
+}

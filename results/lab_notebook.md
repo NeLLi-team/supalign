@@ -119,3 +119,27 @@ Commands and versions are in `tasks/METHODS.md`.
   sequences; the gain for large families from a smaller core was partly
   chance (lower on the test split) but halves the time.
 - Next check: none planned; proposals are in `doc/index.md`.
+
+## 2026-11-16 UTC, third round: source audit, second pair model, version 0.1.0
+
+- Goal: check the source of every arena aligner, use what the strongest ones
+  do to raise the accuracy without a language model, and publish version
+  0.1.0 with the figures of the arena tool pages.
+- Did: source audit of 20 repositories (`tasks/arena-audit/`); dev-split
+  tests of a second pair model and of posterior flattening (`bench/try.sh`,
+  labels `ens-*`); commits `939ce08`, `df0dfaf`, `b069b19`; timed reruns of
+  the two no-model modes; design analysis with the arena generators for two
+  run modes; token and semantic code overlap.
+- QC: 36 unit tests and one command-line test; `--fast` and model-mode
+  alignments byte-identical to the timed builds; fifth review, two minor
+  defects fixed.
+- Result: no-model default on all families BAliBASE 0.884 / 0.617 in 76 s
+  (before 0.875 / 0.610 in 51 s), HOMSTRAD 0.859 / 0.797 (0.850 / 0.788),
+  QuanTest2 0.792 / 0.695 in 93 s (0.789 / 0.693 in 87 s). External: SABRE Q
+  0.604 (0.576), OXBench 0.904 (0.896), PREFAB 4 0.708 (0.698). On the test
+  split one near-tie remains (FAMSA on QuanTest2).
+- Interpretation: a second substitution matrix helps most where sequences are
+  distant (BAliBASE RV11 dev SP 0.680 to 0.710; SABRE). For large families
+  the core carries most of the gain. The gap to the classical consistency
+  tools is closed on SABRE and OXBench and remains on PREFAB 4.
+- Next check: none planned; proposals are in `doc/index.md`.

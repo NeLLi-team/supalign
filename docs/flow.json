@@ -1,0 +1,697 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "supalign",
+  "category": "msa",
+  "source": {
+    "files": [
+      ".cargo/config.toml",
+      "Cargo.lock",
+      "Cargo.toml",
+      "build.sh",
+      "examples/kernel_bench.rs",
+      "run.sh",
+      "src/consistency.rs",
+      "src/embed.rs",
+      "src/encoder.rs",
+      "src/fasta.rs",
+      "src/kernels.rs",
+      "src/lib.rs",
+      "src/main.rs",
+      "src/pairbench.rs",
+      "src/pairhmm.rs",
+      "src/params.rs",
+      "src/pipeline.rs",
+      "src/progressive.rs",
+      "src/sparse.rs",
+      "src/subst.rs",
+      "src/tree.rs",
+      "tests/cli.rs"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-16"
+  },
+  "inputs": [
+    {
+      "id": "proteins",
+      "label": "Proteins",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA"
+    }
+  ],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Choose alignment scope",
+      "detail": "Strip input gaps; count nonempty records as N. Align all if N≤150, otherwise use a core.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "proteins"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            11,
+            11
+          ],
+          "snippet": "exec \"$here/target/release/supalign\" \"$1\" \"$2\" --threads \"$3\""
+        },
+        {
+          "file": "src/main.rs",
+          "lines": [
+            153,
+            166
+          ],
+          "snippet": "            let records = read_records(input)?;"
+        },
+        {
+          "file": "src/fasta.rs",
+          "lines": [
+            15,
+            29
+          ],
+          "snippet": "                    .filter(|b| !b.is_ascii_whitespace() && !is_gap(*b)),"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            63,
+            88
+          ],
+          "snippet": "        .filter(|&i| !records[i].residues.is_empty())"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            83,
+            96
+          ],
+          "snippet": "    let large = n > params.whole_max;"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            96,
+            97
+          ],
+          "snippet": "            whole_max: 150,"
+        }
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Model gaps and flanks",
+      "detail": "Gap open/extend: 0.012/0.397 and 0.008/0.899; weight unaligned flanks by length.",
+      "methods": [
+        "gap_model/probabilistic_gaps/hmm_transition_gap_model"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            136,
+            163
+          ],
+          "snippet": "            model: PairModel {"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            78,
+            85
+          ],
+          "snippet": "t_long_ext: 0.999,"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            96,
+            99
+          ],
+          "snippet": "            large_t_ext: 0.995,"
+        },
+        {
+          "file": "src/pairhmm.rs",
+          "lines": [
+            44,
+            67
+          ],
+          "snippet": "            weights.push((short + long).max(FLANK_FLOOR) as f32);"
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "title": "Select a core subset",
+      "detail": "Pick 24 evenly in input order: length ≥⌊3×upper median/4⌋, or all if <24 qualify.",
+      "methods": [],
+      "condition": "If N>150",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            317,
+            324
+          ],
+          "snippet": "    let core_ids = select_core(&summaries, lens, params.core_max, pick);"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            389,
+            397
+          ],
+          "snippet": "let count = count.min(eligible.len());"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            384,
+            397
+          ],
+          "snippet": "    let min_len = sorted[n / 2] * 3 / 4;"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            389,
+            397
+          ],
+          "snippet": "            .map(|k| eligible[k * eligible.len() / count])"
+        }
+      ]
+    },
+    {
+      "id": "posteriors",
+      "title": "Estimate pair posteriors",
+      "detail": "BLOSUM62 and Gonnet250 forward–backward; root mean square, cutoff 0.01, row cap 10.",
+      "methods": [
+        "residue_scoring/probabilistic_scores/pairwise_posterior_probability"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            269,
+            275
+          ],
+          "snippet": "            scorer.posterior(ws, ids[a], ids[b], true)"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            150,
+            153
+          ],
+          "snippet": "                .then(|| gonnet250_odds(params.gonnet_temp)),"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            179,
+            186
+          ],
+          "snippet": "        SparseMat::root_mean_square(&first, &second, cutoff, row_cap)"
+        },
+        {
+          "file": "src/pairhmm.rs",
+          "lines": [
+            139,
+            151
+          ],
+          "snippet": "    let (sparse, check) = posterior_scaled(ws, n, m, model, cutoff, row_cap, GAP_TERM_BELOW);"
+        },
+        {
+          "file": "src/pairhmm.rs",
+          "lines": [
+            500,
+            511
+          ],
+          "snippet": "                let raw = fm[j] as f64 * bm_row[j] as f64;"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            76,
+            87
+          ],
+          "snippet": "gonnet_temp: 0.8,"
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Build a guide tree",
+      "detail": "UPGMA uses distance 1−ΣP²/ΣP from initial pair support P; use distance 1 if ΣP=0.",
+      "methods": [
+        "guide_tree/agglomerative_clustering/upgma"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            277,
+            278
+          ],
+          "snippet": "    let tree = upgma(n, &dist);"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            640,
+            650
+          ],
+          "snippet": "                    mat.val.iter().map(|p| p * p).sum::<f32>() / mass"
+        },
+        {
+          "file": "src/tree.rs",
+          "lines": [
+            20,
+            40
+          ],
+          "snippet": "                let v = (si * d[bi * n + k] + sj * d[bj * n + k]) / (si + sj);"
+        }
+      ]
+    },
+    {
+      "id": "weights",
+      "title": "Weight the sequences",
+      "detail": "Sum branch length per descendant leaf; scale to mean 1, floor at 0.02, then rescale.",
+      "methods": [
+        "sequence_weighting/tree_derived_weights/tree_branch_weights"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            279,
+            283
+          ],
+          "snippet": "        tree.weights(params.weight_floor)"
+        },
+        {
+          "file": "src/tree.rs",
+          "lines": [
+            68,
+            82
+          ],
+          "snippet": "                *weight += (height[up] - height[node]) / leaves[node] as f32;"
+        },
+        {
+          "file": "src/tree.rs",
+          "lines": [
+            76,
+            82
+          ],
+          "snippet": "        let mut scaled: Vec<f32> = weights.iter().map(|w| (w / mean).max(floor)).collect();"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            92,
+            92
+          ],
+          "snippet": "            weight_floor: 0.02,"
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "title": "Propagate pair support",
+      "detail": "Mix direct support (×2) with weighted paths through ≤64 third sequences; prune at 0.01.",
+      "methods": [
+        "residue_scoring/consistency_scores/consistency_transformation"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            284,
+            295
+          ],
+          "snippet": "        table = relax(&table, &weights, settings, &lens);"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            88,
+            91
+          ],
+          "snippet": "factor_cutoff: 0.03,"
+        },
+        {
+          "file": "src/consistency.rs",
+          "lines": [
+            174,
+            191
+          ],
+          "snippet": "    let direct_weight = settings.direct * 0.5 * (weights[x] + weights[y]);"
+        },
+        {
+          "file": "src/consistency.rs",
+          "lines": [
+            226,
+            233
+          ],
+          "snippet": "                        row[j as usize] += scaled * p2;"
+        },
+        {
+          "file": "src/consistency.rs",
+          "lines": [
+            279,
+            288
+          ],
+          "snippet": "                            + present * kernels::weighted_max_sum(witness, cover_x, cover_y)"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            324,
+            324
+          ],
+          "snippet": "    let core = align_core(scorer, &core_ids, params.core_absent_vote, clock);"
+        },
+        {
+          "file": "src/params.rs",
+          "lines": [
+            102,
+            104
+          ],
+          "snippet": "            core_absent_vote: 0.0,"
+        }
+      ]
+    },
+    {
+      "id": "profiles",
+      "title": "Choose child profiles",
+      "detail": "Follow the fixed tree from leaves to root; score columns with weighted residue-pair support.",
+      "methods": [
+        "assembly_strategy/guide_tree_guided/progressive_profile_merging"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            62,
+            70
+          ],
+          "snippet": "    let (left, right, _) = tree.merges[node - tree.n];"
+        },
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            65,
+            70
+          ],
+          "snippet": "        || build(left, tree, table, weights, lens, settings),"
+        },
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            157,
+            169
+          ],
+          "snippet": "            let pair_weight = weights[*x] * weights[*y];"
+        },
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            157,
+            169
+          ],
+          "snippet": "                    row[index_b[cols_b[j as usize] as usize] as usize] += pair_weight * p;"
+        }
+      ]
+    },
+    {
+      "id": "decode",
+      "title": "Align profile columns",
+      "detail": "Maximize expected support with free skips; restore unsupported columns in order.",
+      "methods": [
+        "alignment_algorithm/probabilistic_decoding/maximum_expected_accuracy"
+      ],
+      "condition": "If N≥2",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            152,
+            176
+          ],
+          "snippet": "    let trace = column_dp(&support, la, lb, settings);"
+        },
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            222,
+            231
+          ],
+          "snippet": "            let (value, dir) = if row[j] > settings.min_support && matched >= up && matched >= left"
+        },
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            283,
+            308
+          ],
+          "snippet": "        while *next < active.len() && !active[*next] {"
+        }
+      ]
+    },
+    {
+      "id": "hubs",
+      "title": "Score core neighbours",
+      "detail": "Pick 14 hubs by dipeptide cosine; one consistency pass on BLOSUM62 posteriors.",
+      "methods": [],
+      "condition": "If N>150",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            234,
+            244
+          ],
+          "snippet": "                    counts[pair[0] as usize * NSYM + pair[1] as usize] += 1.0;"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            337,
+            345
+          ],
+          "snippet": "            let hubs = nearest(&summaries[s], &summaries, &core_ids, params.add_hubs);"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            340,
+            345
+          ],
+          "snippet": "                .map(|&h| scorer.posterior(ws, s, core_ids[h], false))"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            345,
+            345
+          ],
+          "snippet": "            let relaxed = relax_to_hubs(&direct, &hubs, &core, params, lens[s]);"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            435,
+            453
+          ],
+          "snippet": "scored.truncate(count);"
+        }
+      ]
+    },
+    {
+      "id": "placement",
+      "title": "Place remaining sequences",
+      "detail": "Align to fixed core columns with coverage weights; pad insert slots to the longest total.",
+      "methods": [],
+      "condition": "If N>150",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            349,
+            356
+          ],
+          "snippet": "                let weight = core.weights[h] * reach;"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            360,
+            373
+          ],
+          "snippet": "            align_to_columns(&support, lens[s], active.len(), merge)"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            377,
+            377
+          ],
+          "snippet": "    assemble(&core, &core_ids, &rest, &placements, n)"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            539,
+            547
+          ],
+          "snippet": "            width[slot] = width[slot].max(len);"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            578,
+            585
+          ],
+          "snippet": "                slot_start[slot] as usize + width[slot] - len"
+        }
+      ]
+    },
+    {
+      "id": "render",
+      "title": "Restore alignment rows",
+      "detail": "Restore empty gap rows and input order; write unchanged residues in 80-column FASTA.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/progressive.rs",
+          "lines": [
+            346,
+            355
+          ],
+          "snippet": "            row[col as usize] = residue;"
+        },
+        {
+          "file": "src/pipeline.rs",
+          "lines": [
+            69,
+            84
+          ],
+          "snippet": "        let mut rows = vec![vec![b'-'; width]; records.len()];"
+        },
+        {
+          "file": "src/main.rs",
+          "lines": [
+            166,
+            168
+          ],
+          "snippet": "                write_alignment(&PathBuf::from(output), &records, &rows).map_err(|e| e.to_string());"
+        },
+        {
+          "file": "src/fasta.rs",
+          "lines": [
+            53,
+            60
+          ],
+          "snippet": "        for chunk in row.chunks(80) {"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "scope"
+    ],
+    [
+      "gaps"
+    ],
+    [
+      "core"
+    ],
+    [
+      "posteriors"
+    ],
+    [
+      "tree"
+    ],
+    [
+      "weights"
+    ],
+    [
+      "consistency"
+    ],
+    [
+      "profiles"
+    ],
+    [
+      "decode"
+    ],
+    [
+      "hubs"
+    ],
+    [
+      "placement"
+    ],
+    [
+      "render"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 6,
+      "last_row": 6,
+      "label": "2 consistency rounds"
+    },
+    {
+      "first_row": 7,
+      "last_row": 8,
+      "label": "For each guide-tree merge"
+    }
+  ],
+  "bypass": [
+    {
+      "from": "core",
+      "to": "hubs",
+      "label": "Noncore records"
+    }
+  ]
+}

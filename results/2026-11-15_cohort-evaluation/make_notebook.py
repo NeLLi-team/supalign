@@ -43,7 +43,7 @@ point per tool with a complete result; the key is on the right. Filled circles
 in the accent colour are supalign modes; grey squares are other tools. Time
 axis: log scale, seconds, one process call per family at 8 threads; ARIES,
 PosteriorWeaveGPU and the GPU mode of supalign also use one GPU. Up and to the
-left is better. On HOMSTRAD the two no-model modes of supalign coincide."""
+left is better."""
 
 SETUP = """import sys
 from pathlib import Path
@@ -66,9 +66,22 @@ display(ev.paired(rows, teacher, "ARIES (GPU)"))
 print("test split")
 display(ev.paired(rows, teacher, "ARIES (GPU)", "test"))"""
 
-OTHERS = """for mine in ("supalign student (CPU)", "supalign, no model"):
-    print(mine, "minus PlaitMSA, test split")
-    display(ev.paired(rows, mine, "PlaitMSA", "test"))"""
+OTHERS = """plain = "supalign, no model"
+student = "supalign student (CPU)"
+for other in (
+    "MSAProbs 0.9.7",
+    "PlaitMSA",
+    "Column Accord",
+    "PosteriorWeaveGPU (GPU)",
+    "FAMSA 2.4.1",
+):
+    print(plain, "minus", other, "| all families")
+    display(ev.paired(rows, plain, other))
+    print(plain, "minus", other, "| test split")
+    display(ev.paired(rows, plain, other, "test"))
+for other in ("PlaitMSA", "ARIES (GPU)"):
+    print(student, "minus", other, "| test split")
+    display(ev.paired(rows, student, other, "test"))"""
 
 WHOLE = """## Whole cohort
 
@@ -80,10 +93,33 @@ PAIRED_NOTE = """## Paired comparison with ARIES
 Per family: supalign with teacher scores minus ARIES; two-sided Wilcoxon
 signed-rank test."""
 
-OTHERS_NOTE = """## Student and no-model modes against PlaitMSA
+OTHERS_NOTE = """## No-model and student modes against other tools
 
-PlaitMSA has the best mean accuracy among the tools without a language model
-that completed all three datasets."""
+Per family: the supalign mode minus the other tool; two-sided Wilcoxon
+signed-rank test. A positive mean difference with more families "worse" than
+"better" means that a few families with a large difference carry the mean."""
+
+SPREAD_NOTE = """## QuanTest2: the no-model mode against PlaitMSA, family by family
+
+The mean SP of the no-model mode is higher, but PlaitMSA scores higher in
+most families. The cell gives the median of the per-family difference
+(supalign minus PlaitMSA) and counts the families with a large difference in
+either direction."""
+
+SPREAD_CODE = """mine = rows.filter(
+    (pl.col("dataset") == "QuanTest2") & (pl.col("tool") == "supalign, no model")
+).select("key", mine="sp")
+other = rows.filter(
+    (pl.col("dataset") == "QuanTest2") & (pl.col("tool") == "PlaitMSA")
+).select("key", other="sp")
+diff = mine.join(other, on="key").with_columns(d=pl.col("mine") - pl.col("other"))
+diff.select(
+    families=pl.len(),
+    mean_difference=pl.col("d").mean().round(4),
+    median_difference=pl.col("d").median().round(4),
+    supalign_higher_by_more_than_half=(pl.col("d") > 0.5).sum(),
+    plaitmsa_higher_by_more_than_half=(pl.col("d") < -0.5).sum(),
+)"""
 
 FRONTIER_NOTE = """## Accuracy-time frontier
 
@@ -109,6 +145,8 @@ CELLS = [
     ("code", PAIRED),
     ("markdown", OTHERS_NOTE),
     ("code", OTHERS),
+    ("markdown", SPREAD_NOTE),
+    ("code", SPREAD_CODE),
     ("markdown", "## BAliBASE by reference set (all families)"),
     ("code", "ev.balibase_sets(rows)"),
     ("markdown", FRONTIER_NOTE),

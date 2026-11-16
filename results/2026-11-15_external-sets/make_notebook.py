@@ -74,7 +74,11 @@ for mine, other in (
     (teacher, "MUMMALS (2008), shipped scores"),
     (teacher, "MAFFT 7.526 --auto"),
     (plain, "MAFFT 7.526 --auto"),
+    (plain, "FAMSA 2.4.1"),
+    (plain, "MSAProbs 0.9.7"),
+    (plain, "ProbCons 1.12"),
     (plain, "ProbCons 1.12, shipped scores"),
+    (plain, "MUSCLE 4.0, shipped scores"),
 ):
     print(mine, "minus", other)
     display(ev.paired(rows, mine, other))
@@ -82,8 +86,13 @@ independent = rows.filter(ev.SUBSETS["independent"])
 for mine, other in (
     (teacher, "MUMMALS (2008), shipped scores"),
     (teacher, "MSAProbs 0.9.7"),
+    (teacher, "ProbCons 1.12"),
+    (teacher, "MUSCLE 4.0, shipped scores"),
     ("supalign student (CPU)", "MUMMALS (2008), shipped scores"),
+    ("supalign student (CPU)", "MUSCLE 4.0, shipped scores"),
     (plain, "MAFFT 7.526 --auto"),
+    (plain, "MSAProbs 0.9.7"),
+    (plain, "ProbCons 1.12"),
 ):
     print(mine, "minus", other, "on the independent sets")
     display(ev.paired(independent, mine, other))"""
@@ -93,6 +102,20 @@ DOMINANCE_NOTE = """## Which supalign mode beats each tool
 For every other tool run here and benchmark: the fastest supalign mode that is
 faster and has a higher mean Q and a mean TC that is not lower, on all sets,
 or `none`. On PREFAB 4 Q equals TC, because two sequences are scored."""
+
+TIMES_NOTE = """## Summed wall time of the tools run here
+
+Seconds per benchmark, all sets; one process call per set at 8 threads.
+MSAProbs and ProbCons were not run on PREFAB 4."""
+
+TIMES_CODE = """shipped = pl.col("tool").str.contains("shipped")
+local = rows.filter(~shipped & ~pl.col("unfinished"))
+(
+    local.group_by("tool", "bench")
+    .agg(pl.col("wall_s").sum().round(1))
+    .pivot(on="bench", index="tool", values="wall_s")
+    .sort("tool")
+)"""
 
 CELLS = [
     ("markdown", INTRO),
@@ -107,6 +130,8 @@ CELLS = [
     ("code", 'ev.summary(rows, subset="independent")'),
     ("markdown", DOMINANCE_NOTE),
     ("code", "ev.dominance(rows)"),
+    ("markdown", TIMES_NOTE),
+    ("code", TIMES_CODE),
     ("markdown", PAIRED),
     ("code", PAIRED_CODE),
 ]

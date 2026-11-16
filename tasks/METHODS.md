@@ -385,6 +385,219 @@ benchmarks were not used. Commit `2de7bee`.
   -e 0.01 --max-seqs 1000`) and flags a set when a sequence hits a domain of
   a superfamily that was not excluded from training.
 
+## Source audit of the arena aligners (2026-11-16 UTC)
+
+- All 20 `msa-*` repositories of the biocode-arena organization were cloned
+  (`gh repo clone biocode-arena/<name>`) into the session scratch directory.
+  Four reader agents (Claude Sonnet 5.5, effort high, five repositories each)
+  read every source file under `tool/` and any `NOTES.md`, and wrote one note
+  per repository with a file and line for each statement:
+  `tasks/arena-audit/<repository>.md` (44 to 62 lines each; ten sections:
+  pair models, ensemble, consistency, guide tree, progressive stage,
+  refinement, large inputs, special techniques, build and run, differences
+  between README and code).
+- Check by hand of six statements against the cited lines; all held: equal
+  averaging of three models and unconditional refinement in Column Accord
+  (`align.cpp:562`, `876`; posterior power 0.75 at `:69`), the flattening
+  rule of PlaitMSA (`main.cpp:1363-1373`), the root-mean-square combination
+  of PosteriorWeaveGPU (`main.cpp:243-247`, `307-311`), the temperature 0.85
+  of pmsa (`msa.cpp:123`, `640`), and the five wrong BLOSUM62 cells of
+  SparkAlign (`engine.c:38-58`: H-V -7, E-M and M-E -1, Y-W 7, Y-Y -1).
+- The audit is summarised in `doc/survey.md`, "Coverage of the biocode-arena
+  organization".
+
+## Second pair model, Gonnet 250 (2026-11-16 UTC, dev split only)
+
+The audit showed that the strongest arena tools combine several pair models.
+Three variants were tested without a model on the dev split
+(`bench/try.sh`, outputs `work/runs/ens-*`). Values: BAliBASE SP/TC and
+summed wall time of the 5-at-a-time dev run, HOMSTRAD SP/TC.
+
+| Variant | BAliBASE SP | TC | time (s) | HOMSTRAD SP | TC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One model, BLOSUM62 (previous default) | 0.8855 | 0.6323 | 48 | 0.8475 | 0.7753 |
+| Second BLOSUM62 model, temperature 0.6 | 0.8872 | 0.6270 | 79 | 0.8364 | 0.7632 |
+| Second BLOSUM62 model, temperature 0.7 | 0.8840 | 0.6296 | 71 | 0.8394 | 0.7665 |
+| Second BLOSUM62 model, temperature 0.8 | 0.8874 | 0.6305 | 69 | 0.8443 | 0.7718 |
+| Second BLOSUM62 model, temperature 1.3 | 0.8839 | 0.6360 | 58 | 0.8509 | 0.7787 |
+| BLOSUM62 at 1.2 and at 0.8 | 0.8872 | 0.6347 | 69 | 0.8464 | 0.7738 |
+| Second model Gonnet 250, temperature 0.5 | 0.8887 | 0.6338 | 77 | 0.8490 | 0.7742 |
+| Second model Gonnet 250, temperature 0.6 | 0.8906 | 0.6427 | 74 | 0.8520 | 0.7769 |
+| Second model Gonnet 250, temperature 0.7 | 0.8897 | 0.6447 | 79 | 0.8549 | 0.7804 |
+| **Second model Gonnet 250, temperature 0.8** | 0.8902 | 0.6441 | 73 | 0.8556 | 0.7814 |
+| Second model Gonnet 250, temperature 1.0 | 0.8863 | 0.6303 | 73 | 0.8553 | 0.7809 |
+| Second model Gonnet 250, temperature 1.3 | 0.8823 | 0.6180 | 69 | 0.8513 | 0.7767 |
+| Gonnet 0.7 with BLOSUM62 at 0.9 | 0.8895 | 0.6348 | 75 | 0.8536 | 0.7794 |
+| Posteriors to the power 0.8, one model | 0.8866 | 0.6366 | 60 | 0.8495 | 0.7766 |
+| Posteriors to the power 0.6, one model | 0.8876 | 0.6329 | 79 | 0.8516 | 0.7777 |
+| Gonnet 0.7 and power 0.8 | 0.8906 | 0.6433 | 86 | 0.8555 | 0.7810 |
+| Gonnet 1.0 and power 0.8 | 0.8852 | 0.6282 | 94 | 0.8548 | 0.7797 |
+
+- Combination rule: root mean square of the two posterior matrices, entry by
+  entry (`SparseMat::root_mean_square`), then the usual cut-off and row cap.
+- The Gonnet 250 table was copied from `msa-posteriorweave/tool/msa.cpp` and
+  compared with the independent table of `msa-column-accord/tool/`
+  (`gonnet_lower`): all 210 cells of the lower triangle agree. A unit test
+  holds the sum of all cells (-2738) and of the diagonal (1062).
+- Large inputs (QuanTest2 dev, 49 families): one model SP 0.7980, TC 0.7002,
+  53 s; second model for every pair 0.8070, 0.7023, 90 s; second model for
+  the pairs of the core only 0.8037, 0.7029, 57 s. Chosen: core only.
+- `--fast` with the second model: BAliBASE 0.8772/0.5747 in 24 s against
+  0.8723/0.5788 in 17 s; QuanTest2 0.7871/0.6825 in 23 s against
+  0.7835/0.6841 in 20 s. Not adopted: `--fast` keeps one model.
+- Adopted default (commit `939ce08`): `gonnet_temp` 0.8 for the pairs of
+  every core alignment without a model. Dev split with the final build:
+  BAliBASE 0.8902/0.6441, HOMSTRAD 0.8556/0.7814, QuanTest2 0.8037/0.7029.
+- Unchanged modes: the 0.1.0 build gives byte-identical alignments to the
+  timed builds in `--fast` (940 of 940 families, against
+  `supalign-6cd4d00fe009e2ad`), with stored teacher embeddings (940 of 940,
+  against `supalign-1a2e4c5e9f199183`) and with the student model (98 of 98
+  compared families). Random-input check: 120 cases in the default and the
+  `--fast` mode, no invalid output.
+- Tests: 34 unit tests and one command-line test (`cargo test --release`),
+  `cargo clippy --release --all-targets` without warnings.
+
+## Third round of timed runs (2026-11-16 UTC)
+
+- No-model rows (default and `--fast`), cohort and external benchmarks:
+  commit `b069b19`, binary SHA-256 `53d73b70c2cb0d49...`, cores 8-15, started
+  07:55 UTC (`work/logs/rerun-v010c-*.log`; run records in the notebooks).
+  They replace the no-model rows of the second round. The model-mode rows
+  (teacher GPU, teacher CPU, student) stay from commit `8eb9a0f`.
+- Two earlier passes of the same stages are not used. The first (07:32 UTC)
+  timed the build of commit `939ce08`, before the fix of review 5. The second
+  (07:46 UTC) ran while a byte-identity check and a CPU embedding job loaded
+  other cores, and its times were up to 12% higher (QuanTest2 default 98 s
+  against 93 s, `--fast` 38 s against 34 s). The pass that is reported ran
+  with no other job of this project on the machine except two idle Codex
+  sessions; the ARIES benchmark of nelli-bio-bench ran on its own cores
+  throughout, as in every round.
+- Unchanged modes, checked with the build of commit `939ce08`: byte-identical
+  alignments to the timed builds in `--fast` (940 of 940 families, against
+  `supalign-6cd4d00fe009e2ad`), with stored teacher embeddings (940 of 940,
+  against `supalign-1a2e4c5e9f199183`) and with the student model (98 of 98
+  compared families). The fix of review 5 touches only the merge of two
+  posterior matrices, which these modes do not call. Check of the final
+  build (`53d73b70`) against the same builds and against the build of
+  `939ce08` in the default mode: byte-identical in `--fast` (940 of 940),
+  with stored teacher embeddings (940 of 940), with the student model (98 of
+  98) and in the default mode (940 of 940); random-input check, 120 cases in
+  the default and the `--fast` mode, no invalid output.
+- Paired timings (`bench/rematch.py`, cores 8-15, both commands back to back
+  on each input in alternating order):
+  - QuanTest2 (151 families), FAMSA against the no-model default:
+    105.1 s against 94.1 s.
+  - BAliBASE (218 families), PlaitMSA against the no-model default:
+    88.1 s against 74.2 s (the campaign of
+    nelli-bio-bench recorded 114 s for PlaitMSA and its own harness). PlaitMSA was built here from its published source
+    (`biocode-arena/msa-plaitmsa`, `tool/build.sh`, g++ with `-O3`, the
+    AVX2 binary that its `run.sh` selects) and run as
+    `sh tool/run.sh IN OUT 8`. Its scores in the tables stay those of the
+    nelli-bio-bench campaign.
+- Tables and notebooks were regenerated (`evalsummary.py`, `extsummary.py`,
+  `make_notebook.py`, `jupyter nbconvert --execute`). The notebooks now hold
+  every paired test that `README.md` and `doc/index.md` quote.
+
+## Fifth independent review (2026-11-16 UTC)
+
+- Astra through the Codex CLI, read-only, no builds or tests (prompt
+  `tasks/reviews/review-prompt-5.txt`, report
+  `tasks/reviews/codex-review-5.result.txt`), scope commit `939ce08`.
+  No blocker. Two minor defects in `SparseMat::root_mean_square`, both fixed
+  in commit `df0dfaf` with tests: a column equal to the `u32::MAX` sentinel
+  beside an empty row indexed past the row (possible only for a matrix with
+  2^32 columns), and single-precision squares dropped values below about
+  1e-19. The merge now compares pending columns with explicit bounds, squares
+  in double precision and asserts equal shapes.
+- Recorded, not changed: the root mean square of two posterior matrices is
+  not a probability distribution (a row can sum to at most the square root of
+  two); the consistency step clips coverage and combined values at one
+  (`consistency.rs:134`, `:289`). Residues outside the 20 amino acids have
+  odds one in the Gonnet model and `2^(-1/2)` in the BLOSUM62 model. Both
+  points are stated in `doc/design.md`, section 1.
+- The review found no path on which a model mode, the add stage or `--fast`
+  gets the second model, and no stale workspace state between the two models.
+
+## Sixth review: claims and prose before publication (2026-11-16 UTC)
+
+- Astra through the Codex CLI, read-only (prompt
+  `tasks/reviews/review-prompt-6.txt`, report
+  `tasks/reviews/codex-review-6.result.txt`), scope: `README.md`,
+  `doc/index.md`, `doc/design.md`, `doc/survey.md`, `SUMMARY.md`, `docs/` and
+  the code-overlap note, against the tables, the two notebooks and the audit
+  notes. `README.md` and `doc/index.md` were written with the
+  `academic-writing` and `stop-slop` skills.
+- No blocker; seven major and two minor findings, all applied:
+  1. The largest p-value of the six test-split comparisons with ARIES is
+     9.3e-10 (QuanTest2 TC), not 4.3e-10.
+  2. "Beaten on all families" could be read as a claim about single
+     families. The text now says that means and summed times over all
+     families of a dataset are compared.
+  3. "Level with" replaced by the observed means and "the paired difference
+     is not significant"; the comparison on the independent SABRE sets names
+     the two tests that were run.
+  4. Numbers without a table: the notebooks now hold the per-family spread of
+     the no-model mode against PlaitMSA on QuanTest2 and the summed wall
+     times of the external runs; the remaining numbers point to this file or
+     to `results/lab_notebook.md`.
+  5. The pair model does not leave flanks free; the README now says that it
+     scores unaligned flanks separately with length-dependent weights.
+  6. "A reference tool uses every one of its seven mapped methods" changed to
+     "each of its seven mapped methods occurs in at least one reference tool".
+  7. The byte-identity statement for the final build was written before its
+     check had finished; the check is recorded under "Third round of timed
+     runs".
+  8. Survey: LatticeAlign is counted as a conditional ensemble (five default
+     ensembles, one conditional, seven single-model tools, seven without
+     posteriors).
+  9. A cosine of 0.8185 was rounded to 0.819 (now 0.818); UPGMA, LLM and SOTA
+     are explained at first use.
+- The review found no credential, e-mail address or home path in the files
+  that go to the repository.
+
+## Arena-style pages: workflow figure, design card, code overlap (2026-11-16 UTC)
+
+Generators: `analysis/algsim` and `analysis/toolrepo` of nelli-bio-bench
+(commit `805d294`), read-only. They were run from a scratch directory with
+`PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<bench>:<bench>/analysis/toolrepo:<bench>/analysis/algsim
+uv run --no-project --with numpy --with scipy --with pyyaml --with jsonschema
+--with pygments python -B`, and every output path lies outside that
+repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
+`flow.svg` of PlaitMSA re-renders byte-identically with this set-up).
+
+- Analysed tree: the tracked files of `supalign/` at commit `b069b19`
+  (`git archive b069b19 supalign`). Two run modes were analysed, because the
+  extraction prompt describes the run that `run.sh` executes:
+  the default run (`run.sh` as committed, no model) and the run with a model
+  (the same tree with a `run.sh` that always passes
+  `--model "$SUPALIGN_MODEL"`; copy in `docs/model/run.sh`).
+- Steps for each mode (script `run_analysis.sh` in the session scratch
+  directory; the commands are those of the recipe):
+  1. `algsim/run.py pipeline --task msa --name supalign --source TREE --entry
+     TREE/run.sh --out OUT --anonymize-name '(?<!\w)supalign(?!\w)' --exclude
+     target --agent codex --extract-model gpt-6-astra --map-model gpt-6-astra`:
+     extraction (prompt `extraction_v2`), anchor check, anonymisation,
+     codebook, mapping (prompt `mapping_v2`), mapping check, score against the
+     reference library `msa_sota_v1` (MUSCLE, FAMSA, MAFFT, Clustal Omega,
+     Kalign) on the draft ontology `ontology_v1` (sha256 `0f6b59f18406`).
+     The Codex sessions run at reasoning effort high. The card prints the
+     model id that the session reported for itself ("gpt-6"); the sessions
+     were started with `-m gpt-6-astra`.
+  2. A one-entry inventory written by hand (`make_inventory.py`: rank and
+     scores empty, source hash from `nbb.audit.artifact_sha256`), because the
+     tool is not in the arena catalog.
+  3. `toolrepo/run.py flow-author ... --agent codex-xhigh --model gpt-6-astra`
+     (prompt `flow_v1`), then `flow-render` and `ontology-figure` (feed: the
+     arena rankings preview of 2026-11-11, the one behind the published tool
+     pages), and a copy of the scored `design_card.md`.
+- The figures show "No scored runs" for supalign: it was not run in the
+  arena, so it has no rank, Combined, Quality or Speed score.
+- Code overlap: `tasks/code-overlap-methods.md` (token measure of
+  `scripts/code_overlap.py`, k=40, D=8; pilot semantic measure of
+  `analysis/codesim` in a worktree of nelli-bio-bench, Qwen3-Embedding-0.6B,
+  cosine threshold 0.82), results `docs/code_overlap.json`. Both were rerun on
+  the tree of commit `b069b19`.
+
 ## Engine trials
 
 - `bench/try.sh LABEL [DATASETS] -- <supalign arguments>` runs the dev split
