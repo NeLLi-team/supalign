@@ -1,0 +1,17 @@
+[Unit]
+Description=supalign authenticated download origin
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/supabiocode/hosting
+EnvironmentFile=%h/.secrets/supalign-auth.env
+Environment=SUPALIGN_SITE_ROOT=%h/dev/supabiocode/work/published/current
+ExecStart=%h/.local/lib/supalign/caddy-2.11.7/caddy run --config %h/dev/supabiocode/hosting/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

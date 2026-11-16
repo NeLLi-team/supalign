@@ -1,0 +1,16 @@
+[Unit]
+Description=supalign Cloudflare Tunnel
+After=network-online.target supalign-origin.service
+Wants=network-online.target supalign-origin.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/supabiocode/hosting
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --config %h/.cloudflared/supalign-nelli.yml --protocol http2 run
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

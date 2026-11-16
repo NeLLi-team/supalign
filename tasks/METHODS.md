@@ -767,6 +767,63 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
   cannot be faster than these tools on QuanTest2 with this encoder on one
   GPU, whatever the aligner does.
 
+## Download site for the model files (2026-11-16 UTC)
+
+Chef's instruction: no Hugging Face upload for now; serve the model and its
+associated files through the Cloudflare tunnel for the first alpha testers;
+the GitHub repository stays private. Set up after
+`controlcenter/docs/cloudflare-tunnels.md` (private static site: named tunnel
+in front of an authenticated Caddy origin on loopback).
+
+| Item | Value |
+| --- | --- |
+| Project root | this repository on `nelli-gpu` |
+| Serving node | `nelli-gpu` |
+| Public hostname | `supalign.newlineages.com` |
+| Tunnel | `supalign-nelli`, id `9b7109d9-79de-4f3a-8a67-39476f69863c` |
+| Tunnel configuration | `~/.cloudflared/supalign-nelli.yml` (from `hosting/supalign-nelli.yml.template`) |
+| Origin | Caddy 2.11.7 (`~/.local/lib/supalign/caddy-2.11.7/caddy`), `http://127.0.0.1:8846`, `hosting/Caddyfile` |
+| User units | `supalign-origin.service`, `supalign-tunnel.service` (copies of `hosting/*.service`, enabled) |
+| Login | Basic authentication, user `alpha`; bcrypt hash in `~/.secrets/supalign-auth.env`, password in `~/.secrets/supalign-download-password.txt` (both mode 600, never printed) |
+| Published tree | `work/published/current` -> `work/published/v0.1.1` (scratch disk) |
+
+- Tree (`hosting/build_tree.sh 0.1.1`): `student-esm35.sesp` (133,304,236
+  bytes), `student-esm35.sesp.params`, `teacher-esm650.sesp` (2,600,446,644
+  bytes), `teacher-head-v2.tar.gz` (`head.json`, `head.pt` of
+  `head-v2-drop`), `SHA256SUMS`, `index.html`. The model files are hard links
+  to `data/models/`; their SHA-256 values equal those recorded for the timed
+  runs. Nothing else of the project is in the tree.
+- Password: generated at random by `hosting/set-password.sh --random`, which
+  writes the two private files and shows nothing. `hosting/set-password.sh`
+  without the option prompts for a new one; restart the origin unit after a
+  change.
+- Checks before routing (origin on loopback): bound to `127.0.0.1:8846` only;
+  anonymous and wrong-password requests get 401 on `/`, `/SHA256SUMS`, the
+  settings file, the teacher file and a missing nested path; the right login
+  gets 200; responses carry `Cache-Control: private, no-store`.
+- Mistake and repair. `cloudflared tunnel route dns supalign-nelli
+  supalign.newlineages.com`, the command of the house document, created the
+  CNAME for the tunnel named in the machine's default
+  `~/.cloudflared/config.yml` (`nelli-notebooks`), not for `supalign-nelli`.
+  For about one minute the hostname answered 404 from that tunnel's gateway;
+  no content was exposed. Repair: the same command with this site's
+  configuration and the tunnel id,
+  `cloudflared tunnel --config ~/.cloudflared/supalign-nelli.yml route dns
+  --overwrite-dns <id> supalign.newlineages.com`. The record that was
+  overwritten was the wrong one created a minute before; the hostname had no
+  record earlier.
+- Checks over public HTTPS (`hosting/verify-login.sh`): 401 without login
+  and with a wrong password, 200 with the login, on four paths. During the
+  first 90 seconds after the repair some requests still got 404 from the old
+  route; afterwards 79 of 80 anonymous requests returned 401 and one timed
+  out. Downloads through the public address with `bin/fetch_models.sh`
+  (password read from the private file): all four files pass
+  `sha256sum --check`; the 2.4 GiB teacher file took 41 s; an alignment with
+  the downloaded student model equals the reference run; the unpacked head
+  equals the source file.
+- Not done: the index page was not viewed in a browser (its markup was
+  checked for balance and links). The software itself is not on the site.
+
 ## Engine trials
 
 - `bench/try.sh LABEL [DATASETS] -- <supalign arguments>` runs the dev split

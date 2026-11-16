@@ -349,10 +349,35 @@ order, with `-` for gaps and all rows of the same length. Without
 
 ## Models
 
-The model files are not in the repository (133 MB and 2.6 GB), and neither
-are the training outputs under `data/train/` from which they are built
-(`tasks/METHODS.md` records how those were produced). With the training
-outputs in place:
+The model files are not in the repository. Alpha testers download them from
+a password-protected site, `https://supalign.newlineages.com` (user `alpha`;
+the owner of the project gives out the password). The page lists the files
+with their SHA-256 checksums.
+
+```bash
+bash bin/fetch_models.sh student models   # student and its settings file, 127 MiB: CPU mode
+bash bin/fetch_models.sh head models      # teacher head, 2.6 MiB: teacher with the GPU server
+bash bin/fetch_models.sh teacher models   # packed teacher, 2.4 GiB: teacher on CPU
+```
+
+The script asks for the password, resumes a broken download and checks the
+checksums. Then:
+
+```bash
+supalign in.fasta out.afa --threads 8 --model models/student-esm35.sesp
+```
+
+A file `<model>.params` beside a model holds its pair-model settings and is
+read automatically. For the teacher with the GPU server, unpack the head
+(`tar -xzf models/teacher-head-v2.tar.gz -C models`), pass
+`--head models/head-v2-drop` to `ml/embed_server.py`, and point
+`SUPALIGN_ESM2_650M` at a local copy of the public ESM-2 650M model
+(`facebook/esm2_t33_650M_UR50D`).
+
+### Build the model files from the training outputs
+
+The training outputs under `data/train/` are not in the repository either
+(`tasks/METHODS.md` records how they were produced). With them in place:
 
 ```bash
 # student: ESM-2 35M, distilled (data/train/models/student-esm35-kd)
@@ -366,9 +391,6 @@ pixi run -e ml python ml/export_teacher.py --head data/train/models/head-v2-drop
 supalign pack data/models/student-esm35.sesm data/models/student-esm35.sesp
 supalign pack data/models/teacher-esm650.sesm data/models/teacher-esm650.sesp
 ```
-
-A file `<model>.params` beside a model holds its pair-model settings and is
-read automatically.
 
 ## Command line
 
@@ -420,9 +442,11 @@ TIMING_DIR=/dev/shm/supalign-timing results/2026-11-15_external-sets/runall
 | --- | --- |
 | `supalign/` | The aligner (Rust), `build.sh` and `run.sh` |
 | `docs/` | Workflow figures, design cards and code overlap (arena style); handoffs |
+| `hosting/` | Download site for the model files: origin configuration, service units, helper scripts |
 | `ml/` | Teacher head training, student distillation, weight export, GPU embedding server |
 | `train/` | CATH structural-pair and Swiss-Prot corpus pipelines |
 | `bench/` | Scorer, cohort runner, pair-model calibration, back-to-back timing |
+| `bin/` | `fetch_models.sh`: download and verify the model files |
 | `results/` | Evaluation drivers, executed notebooks and lab notebook |
 | `doc/` | Design, survey and wiki landing page (`pixi run -e docs wiki`) |
 | `tasks/` | Methods record, source audit of the arena aligners, code-overlap methods |

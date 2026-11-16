@@ -38,7 +38,8 @@ that had raised the QuanTest2 scores of the two no-model modes in 0.1.0
 | Fourth round: input-order artifact of 0.1.0 found and removed; added sequences vote for core columns directly | done | `tasks/METHODS.md`, "Input-order artifact" |
 | Workflow figures, design cards and code overlap in the style of the arena tool pages | done | `README.md`, `docs/` |
 | Private repository `NeLLi-team/supalign`, versions 0.1.0 and 0.1.1 | done | GitHub |
-| Model files as release assets, arena submission | Chef's decision | not started |
+| Download site for the model files (alpha testers), `supalign.newlineages.com`, password-protected | done | `hosting/`, `tasks/METHODS.md` |
+| Public hosting of the model files, license, arena submission | Chef's decision | not started |
 
 ## Method in brief
 
@@ -351,9 +352,11 @@ on 336 of 423 SABRE sets, and wherever Q agrees TC agrees
 
 ## Next decision for Chef
 
-- Whether to attach the model files to a GitHub release. The repository
-  `NeLLi-team/supalign` is private and holds the code at version 0.1.1; the
-  model files (133 MB and 2.6 GB) are not in it.
+- How alpha testers get the software. The repository `NeLLi-team/supalign`
+  is private; the model files are on the password-protected download site,
+  the code and the binary are not.
+- Where the model files go when the tool becomes public (Hugging Face was
+  deferred).
 - Which license applies.
 - Whether to submit to the arena. The no-model mode fits the arena rules for
   the MSA task; the teacher mode (pretrained language model, GPU) does not.

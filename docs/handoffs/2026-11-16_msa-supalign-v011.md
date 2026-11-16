@@ -31,6 +31,15 @@ no-model modes and removed in version 0.1.1:
   supalign mode now has a lower summed time and a higher mean SP and TC on
   all families and on the held-out test split.
 
+Later the same day Chef deferred a Hugging Face upload and asked for a
+download of the model files through the Cloudflare tunnel for the first alpha
+testers, with GitHub staying private. That site is live:
+`https://supalign.newlineages.com`, Basic authentication, user `alpha`. The
+password is in `~/.secrets/supalign-download-password.txt` on `nelli-gpu`
+(never printed); `hosting/set-password.sh` changes it. Testers download with
+`bin/fetch_models.sh`. Record: `tasks/METHODS.md`, "Download site for
+the model files".
+
 Start reading at `README.md` (figures, results, correction note), then
 `doc/index.md` and `tasks/METHODS.md` ("Input-order artifact in 0.1.0 and its
 removal", "Fourth round of timed runs").
@@ -111,6 +120,12 @@ removal", "Fourth round of timed runs").
   on cores 8-15 and 16-23; their times include that mutual load. The external
   student row keeps the SABRE and PREFAB 4 runs of commit `8eb9a0f` (no set
   above 64 sequences; identical alignments) and has OXBench from 0.1.1.
+- `cloudflared tunnel route dns NAME HOST` on `nelli-gpu` takes the tunnel
+  from the default `~/.cloudflared/config.yml`, not from NAME. Pass
+  `--config` of the site and the tunnel id (see the methods record).
+- The download tree lives on the scratch disk (`work/published/`); the
+  services `supalign-origin` and `supalign-tunnel` are user units on
+  `nelli-gpu` and serve only that tree.
 - `bench/try.sh` uses cores 0-19 and must not run during a timed run.
 - The design cards print the model id that the session reported ("gpt-6");
   the sessions were started with `-m gpt-6-astra`.
@@ -120,8 +135,10 @@ removal", "Fourth round of timed runs").
 ## Moving Forward
 
 ### Next Steps
-1. Chef decides whether to attach the model files to a GitHub release, which
-   license applies, and whether to submit the no-model mode to the arena.
+1. Chef passes the download password to the alpha testers and decides how
+   they get the software while GitHub is private (repository access, or a
+   source archive or binary on the download site), which license applies,
+   and whether to submit the no-model mode to the arena.
 2. If the work continues: the no-model mode is still 0.01 to 0.03 below the
    shipped scores of the classical consistency tools on PREFAB 4; a
    partition-function or local pair model and a profile pass are untested.

@@ -1,0 +1,9 @@
+# Template of ~/.cloudflared/supalign-nelli.yml. Replace <UUID> by the tunnel
+# id and <HOME> by the home directory of the serving account. The credential
+# file itself is never copied into the project.
+tunnel: <UUID>
+credentials-file: <HOME>/.cloudflared/<UUID>.json
+ingress:
+  - hostname: supalign.newlineages.com
+    service: http://127.0.0.1:8846
+  - service: http_status:404
