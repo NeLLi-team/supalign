@@ -14,6 +14,8 @@ Subcommands:
 * ``score``: write the per-set Q and TC scores of a tool.
 * ``homologs``: flag the sets with a detectable homolog among the CATH
   superfamilies that the supalign models were trained on.
+* ``overlap``: flag the sets that share a reference sequence with a family of
+  the cohort on which the supalign settings were chosen.
 """
 
 import argparse
@@ -63,6 +65,7 @@ def main() -> int:
     run.add_argument("--threads", type=int, default=8)
     run.add_argument("--cores", default="", help="taskset core list")
     run.add_argument("--rerun", action="store_true", help="ignore finished outputs")
+    run.add_argument("--benches", default=",".join(SETS), help="benchmarks to run")
     run.add_argument(
         "--reverse",
         action="store_true",
@@ -73,11 +76,16 @@ def main() -> int:
     homologs = commands.add_parser("homologs", help="flag sets with training homologs")
     homologs.add_argument("--threads", type=int, default=8)
     homologs.add_argument("--cores", default="", help="taskset core list")
+    commands.add_parser(
+        "overlap", help="flag sets that share a sequence with the cohort"
+    )
     args = parser.parse_args()
     if args.command == "run":
         run_tool(args)
     elif args.command == "score":
         score_tool(args.tool)
+    elif args.command == "overlap":
+        flag_cohort_overlap()
     else:
         flag_homologs(args.threads, args.cores)
     return 0
@@ -96,7 +104,8 @@ def run_tool(args: argparse.Namespace) -> None:
     """Run the tool on every set, one at a time; finished outputs are kept."""
     total = 0.0
     failed = 0
-    ids = set_ids()
+    wanted = set(args.benches.split(","))
+    ids = [(bench, set_id) for bench, set_id in set_ids() if bench in wanted]
     if args.reverse:
         ids.reverse()
     for bench, set_id in ids:
@@ -251,6 +260,31 @@ def flag_homologs(threads: int, cores: str) -> None:
         "\n".join(lines) + "\n", encoding="utf-8"
     )
     logger.info("sets with a training homolog: %d of %d", len(hit_sets), len(lines) - 1)
+
+
+def flag_cohort_overlap() -> None:
+    """Write ``cohort_overlap.tsv``: sets that share a sequence with the cohort.
+
+    The count is the number of reference sequences of a set that equal, letter
+    for letter, a sequence of a cohort family. Such a set is not independent
+    of the families on which the supalign settings were chosen.
+    """
+    cohort: set[str] = set()
+    inputs = PROJECT / "data" / "bench" / "paper940" / "inputs"
+    for path in sorted(inputs.glob("*/*/in.fasta")):
+        cohort.update(msascore.ungap(row) for row in msascore.read_fasta(path).values())
+    lines = ["bench\tset\tcohort_overlap"]
+    flagged = 0
+    for bench, set_id in set_ids():
+        reference = msascore.read_fasta(COLLECTION / bench / "ref" / set_id)
+        shared = sum(msascore.ungap(row) in cohort for row in reference.values())
+        flagged += shared > 0
+        lines.append(f"{bench}\t{set_id}\t{shared}")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    (RUNS / "cohort_overlap.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    logger.info(
+        "sets that share a sequence with the cohort: %d of %d", flagged, len(lines) - 1
+    )
 
 
 def training_domains() -> set[str]:

@@ -47,7 +47,11 @@ match state and two pairs of gap states (short and long gaps). An alignment is
 a core that starts and ends with a match; residues outside the core are
 unaligned flanks, with a weight per flank that mixes a short, costly kind and
 a long, cheap kind. Terminal extensions and missing domains therefore cost
-little, while short overhangs are pulled into the alignment.
+little, while short overhangs are pulled into the alignment. Without a model,
+inputs aligned as a whole use costly short flanks (0.9 per residue) and rare
+long ones (1%), which raised the dev scores of distantly related and trimmed
+sequences; large inputs and the model modes use cheap flanks (0.995 per
+residue).
 
 The recursion runs in probability space, in single precision, with one scale
 factor per row. The horizontal gap recurrence, which is serial, is unrolled
@@ -102,12 +106,16 @@ its columns afterwards.
 
 ## 5. Large families
 
-Above 64 sequences, supalign aligns a core of 64 sequences with the full
-pipeline and then adds every other sequence (`src/pipeline.rs`). The core is
-chosen among sequences at least three quarters as long as the median: with a
-model, farthest-first on the mean residue vector of each sequence; without a
-model, evenly spaced in input order. An added sequence is
-compared with its 24 nearest core sequences; its posteriors go through one
+Large inputs are aligned as a core plus added sequences
+(`src/pipeline.rs`). With a model this starts above 64 sequences, with a core
+of 64 and 24 core sequences per added sequence. Without a model it starts
+above 150 sequences, with a core of 24 and 14 core sequences per added
+sequence. `--fast` starts above 24 sequences, with a core of 24 and 6 core
+sequences per added sequence. The core is chosen among sequences at least
+three quarters as long as the median: with a model, farthest-first on the
+mean residue vector of each sequence; without a model, evenly spaced in input
+order. An added sequence is compared with its nearest core sequences; its
+posteriors go through one
 consistency step with the core's matrices and are summed per core column; a
 dynamic programme over the columns that received support then places its
 residues. Residues without a column go to insert columns.

@@ -23,8 +23,9 @@ the run records are in the
 | supalign teacher (GPU embeddings) | 0.915 | 0.679 | 108 | 0.912 | 0.858 | 18 | 0.861 | 0.776 | 687 |
 | supalign teacher (CPU) | 0.915 | 0.679 | 6357 | 0.912 | 0.858 | 1227 | n/a | n/a | n/a |
 | supalign student (CPU) | 0.897 | 0.625 | 533 | 0.873 | 0.814 | 88 | 0.812 | 0.714 | 3847 |
-| supalign, no model | 0.860 | 0.588 | 41 | 0.844 | 0.783 | 3 | 0.794 | 0.701 | 216 |
-| supalign --fast, no model | 0.852 | 0.548 | 21 | 0.844 | 0.782 | 3 | 0.766 | 0.667 | 38 |
+| supalign, no model | 0.875 | 0.610 | 51 | 0.850 | 0.788 | 3 | 0.789 | 0.693 | 87 |
+| supalign --fast, no model | 0.866 | 0.561 | 16 | 0.850 | 0.788 | 3 | 0.766 | 0.667 | 33 |
+| MSAProbs 0.9.7 | 0.878 | 0.611 | 862 | 0.849 | 0.785 | 17 | n/a | n/a | n/a |
 | MAFFT 7.526 --auto | 0.866 | 0.585 | 483 | 0.830 | 0.766 | 95 | 0.757 | 0.661 | 128 |
 | Clustal Omega 1.2.4 | 0.840 | 0.559 | 217 | 0.841 | 0.778 | 12 | 0.764 | 0.666 | 2380 |
 | FAMSA 2.4.1 | 0.834 | 0.516 | 65 | 0.844 | 0.780 | 14 | 0.787 | 0.685 | 102 |
@@ -45,8 +46,9 @@ Held-out test split (70% of the families; no setting was chosen on them):
 | supalign teacher (GPU embeddings) | 0.915 | 0.682 | 64 | 0.917 | 0.868 | 13 | 0.853 | 0.768 | 479 |
 | supalign teacher (CPU) | 0.915 | 0.682 | 3829 | 0.917 | 0.868 | 831 | n/a | n/a | n/a |
 | supalign student (CPU) | 0.896 | 0.621 | 317 | 0.877 | 0.822 | 59 | 0.811 | 0.715 | 2666 |
-| supalign, no model | 0.852 | 0.573 | 24 | 0.847 | 0.789 | 2 | 0.798 | 0.708 | 151 |
-| supalign --fast, no model | 0.847 | 0.538 | 12 | 0.847 | 0.789 | 2 | 0.757 | 0.659 | 27 |
+| supalign, no model | 0.870 | 0.598 | 27 | 0.852 | 0.794 | 2 | 0.784 | 0.690 | 61 |
+| supalign --fast, no model | 0.862 | 0.551 | 9 | 0.852 | 0.794 | 2 | 0.757 | 0.659 | 24 |
+| MSAProbs 0.9.7 | 0.876 | 0.610 | 469 | 0.850 | 0.791 | 10 | n/a | n/a | n/a |
 | MAFFT 7.526 --auto | 0.868 | 0.589 | 334 | 0.833 | 0.773 | 66 | 0.758 | 0.669 | 86 |
 | Clustal Omega 1.2.4 | 0.837 | 0.557 | 131 | 0.842 | 0.784 | 7 | 0.765 | 0.669 | 1633 |
 | FAMSA 2.4.1 | 0.832 | 0.514 | 37 | 0.846 | 0.788 | 10 | 0.787 | 0.687 | 70 |
@@ -71,12 +73,16 @@ Held-out test split (70% of the families; no setting was chosen on them):
   (QuanTest2 3,847 s). On CPU the teacher gives the
   same scores as the GPU path to three decimals and takes 6,357 s on BAliBASE
   and 1,227 s on HOMSTRAD.
-- **No-model modes**: the default is the most accurate tool without a
-  language model on QuanTest2 and is below MAFFT, MUSCLE and the arena tools
-  on BAliBASE. `--fast` is the fastest tool on each dataset.
-- **Frontier**: on BAliBASE and HOMSTRAD every other tool is slower and less
-  accurate than a supalign mode. On QuanTest2 FAMSA lies between `--fast` and
-  the default no-model mode.
+- **No-model modes**: the default is close to the consistency-based tools
+  at a fraction of their time. On BAliBASE its SP does not differ
+  significantly from MSAProbs or PlaitMSA and is below Column Accord and
+  PosteriorWeaveGPU; on QuanTest2 it has the highest mean SP of the tools
+  without a language model and is faster than FAMSA. `--fast` is the fastest
+  tool on each dataset.
+- **Every other tool is beaten**: for every other tool and every dataset
+  with a complete result, one supalign mode is faster and has a higher mean
+  SP and a higher mean TC. Only supalign modes are on the accuracy-time
+  frontier.
 
 Rows from "ARIES" down come from the nelli-bio-bench campaign on the same
 host; the other rows were timed here. MAFFT was run in both: scores agree and
@@ -99,8 +105,10 @@ Details: [executed notebook](results/2026-11-15_external-sets/external.ipynb).
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | supalign teacher (GPU embeddings) | 0.818 | 0.689 | 0.958 | 0.911 | 0.812 | 0.812 |
 | supalign student (CPU) | 0.737 | 0.556 | 0.929 | 0.860 | 0.773 | 0.773 |
-| supalign, no model | 0.552 | 0.354 | 0.886 | 0.797 | 0.670 | 0.670 |
-| supalign --fast, no model | 0.554 | 0.354 | 0.886 | 0.794 | 0.667 | 0.667 |
+| supalign, no model | 0.576 | 0.380 | 0.896 | 0.811 | 0.698 | 0.698 |
+| supalign --fast, no model | 0.577 | 0.380 | 0.896 | 0.807 | 0.669 | 0.669 |
+| MSAProbs 0.9.7 | 0.603 | 0.400 | 0.901 | 0.817 | n/a | n/a |
+| ProbCons 1.12 | 0.597 | 0.392 | 0.897 | 0.809 | n/a | n/a |
 | MAFFT 7.526 --auto | 0.575 | 0.373 | 0.886 | 0.793 | 0.695 | 0.695 |
 | Clustal Omega 1.2.4 | 0.550 | 0.355 | 0.889 | 0.800 | 0.670 | 0.670 |
 | FAMSA 2.4.1 | 0.565 | 0.368 | 0.896 | 0.808 | 0.661 | 0.661 |
@@ -114,35 +122,40 @@ Details: [executed notebook](results/2026-11-15_external-sets/external.ipynb).
 | ClustalW, shipped scores | 0.519 | 0.316 | 0.894 | 0.802 | 0.617 | 0.617 |
 <!-- external-all:end -->
 
-Sets without a detectable homolog among the CATH superfamilies that the
-training of the teacher could use (306, 375 and 1,292 sets):
+About half of the sets share a reference sequence with a cohort family, and
+the training data of the teacher were not filtered against these benchmarks.
+Independent sets (no shared sequence, no detectable homolog among the CATH
+superfamilies that training could use; 89, 197 and 653 sets):
 
-<!-- external-unseen:start -->
+<!-- external-independent:start -->
 | Tool | SABRE Q | TC | OXBench Q | TC | PREFAB 4 Q | TC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| supalign teacher (GPU embeddings) | 0.848 | 0.729 | 0.962 | 0.919 | 0.826 | 0.826 |
-| supalign student (CPU) | 0.766 | 0.602 | 0.934 | 0.870 | 0.788 | 0.788 |
-| supalign, no model | 0.622 | 0.428 | 0.894 | 0.809 | 0.691 | 0.691 |
-| supalign --fast, no model | 0.623 | 0.428 | 0.893 | 0.807 | 0.689 | 0.689 |
-| MAFFT 7.526 --auto | 0.641 | 0.448 | 0.893 | 0.805 | 0.713 | 0.713 |
-| Clustal Omega 1.2.4 | 0.625 | 0.429 | 0.896 | 0.811 | 0.692 | 0.692 |
-| FAMSA 2.4.1 | 0.633 | 0.445 | 0.904 | 0.822 | 0.685 | 0.685 |
-| Kalign 3.6.0 | 0.556 | 0.364 | 0.877 | 0.779 | 0.577 | 0.577 |
-| MUMMALS (2008), shipped scores | 0.682 | 0.498 | 0.910 | 0.830 | 0.745 | 0.745 |
-| MUSCLE 4.0, shipped scores | 0.653 | 0.461 | 0.909 | 0.826 | 0.750 | 0.750 |
-| ProbCons 1.12, shipped scores | 0.661 | 0.469 | 0.904 | 0.821 | 0.731 | 0.731 |
-| Probalign 1.0, shipped scores | 0.659 | 0.462 | 0.907 | 0.829 | 0.736 | 0.736 |
-| MAFFT 6.603 L-INS-i, shipped scores | 0.644 | 0.445 | 0.898 | 0.812 | 0.740 | 0.740 |
-| Kalign 2.03, shipped scores | 0.595 | 0.404 | 0.891 | 0.802 | 0.644 | 0.644 |
-| ClustalW, shipped scores | 0.590 | 0.389 | 0.902 | 0.814 | 0.645 | 0.645 |
-<!-- external-unseen:end -->
+| supalign teacher (GPU embeddings) | 0.803 | 0.661 | 0.964 | 0.922 | 0.802 | 0.802 |
+| supalign student (CPU) | 0.736 | 0.563 | 0.935 | 0.874 | 0.765 | 0.765 |
+| supalign, no model | 0.645 | 0.469 | 0.911 | 0.842 | 0.683 | 0.683 |
+| supalign --fast, no model | 0.645 | 0.469 | 0.911 | 0.842 | 0.653 | 0.653 |
+| MSAProbs 0.9.7 | 0.657 | 0.474 | 0.914 | 0.846 | n/a | n/a |
+| ProbCons 1.12 | 0.662 | 0.486 | 0.912 | 0.840 | n/a | n/a |
+| MAFFT 7.526 --auto | 0.613 | 0.419 | 0.900 | 0.822 | 0.678 | 0.678 |
+| Clustal Omega 1.2.4 | 0.622 | 0.425 | 0.900 | 0.821 | 0.656 | 0.656 |
+| FAMSA 2.4.1 | 0.630 | 0.458 | 0.912 | 0.840 | 0.651 | 0.651 |
+| Kalign 3.6.0 | 0.552 | 0.365 | 0.887 | 0.802 | 0.528 | 0.528 |
+| MUMMALS (2008), shipped scores | 0.661 | 0.488 | 0.914 | 0.841 | 0.717 | 0.717 |
+| MUSCLE 4.0, shipped scores | 0.637 | 0.445 | 0.916 | 0.847 | 0.721 | 0.721 |
+| ProbCons 1.12, shipped scores | 0.662 | 0.481 | 0.912 | 0.840 | 0.695 | 0.695 |
+| Probalign 1.0, shipped scores | 0.650 | 0.463 | 0.913 | 0.844 | 0.707 | 0.707 |
+| MAFFT 6.603 L-INS-i, shipped scores | 0.629 | 0.429 | 0.904 | 0.828 | 0.705 | 0.705 |
+| Kalign 2.03, shipped scores | 0.596 | 0.428 | 0.902 | 0.826 | 0.607 | 0.607 |
+| ClustalW, shipped scores | 0.579 | 0.381 | 0.911 | 0.839 | 0.606 | 0.606 |
+<!-- external-independent:end -->
 
 In teacher mode supalign scores highest on all three benchmarks, also on the
-sets without a detectable training homolog. The student mode is above every
-tool outside supalign on all three benchmarks. The default
-no-model mode does not differ significantly from Clustal Omega and is below
-MAFFT on SABRE and PREFAB 4 and below ProbCons; `--fast` is the fastest tool
-on each benchmark.
+independent sets; the student mode is second. The default no-model mode has a
+higher mean Q than MAFFT, Clustal Omega and Kalign on all three benchmarks and
+is about 0.02 below ProbCons and MSAProbs on SABRE and PREFAB 4, which take 5
+to 22 times longer. Every tool timed here is beaten on every benchmark by a
+supalign mode that is faster and has a higher mean Q. MSAProbs and ProbCons
+were run on SABRE and OXBench only.
 
 ## Build
 

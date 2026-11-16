@@ -27,6 +27,7 @@ LOCAL_TOOLS = {
     "final-student": "supalign student (CPU)",
     "final-classical": "supalign, no model",
     "final-fast": "supalign --fast, no model",
+    "base-msaprobs": "MSAProbs 0.9.7",
     "base-mafft": "MAFFT 7.526 --auto",
     "base-clustalo": "Clustal Omega 1.2.4",
     "base-famsa": "FAMSA 2.4.1",
@@ -244,6 +245,40 @@ def frontier(rows: pl.DataFrame, metric: str = "SP") -> pl.DataFrame:
                         metric: round(tool[metric], 4),
                     }
                 )
+    return pl.DataFrame(out)
+
+
+def dominance(rows: pl.DataFrame) -> pl.DataFrame:
+    """For every other tool and dataset: the supalign mode that beats it.
+
+    A supalign mode beats a tool on a dataset when it is faster and has a
+    higher mean SP and a higher mean TC. The cell names the fastest such mode,
+    or ``none``. Datasets that the other tool did not finish are left empty.
+    """
+    table = summary(rows).filter(pl.col("complete")).to_dicts()
+    mine = [row for row in table if row["tool"].startswith("supalign")]
+    others = sorted({row["tool"] for row in table} - {row["tool"] for row in mine})
+    out = []
+    for tool in others:
+        line = {"tool": tool}
+        for dataset in DATASETS:
+            theirs = [r for r in table if r["tool"] == tool and r["dataset"] == dataset]
+            if not theirs:
+                line[dataset] = None
+                continue
+            better = [
+                r
+                for r in mine
+                if r["dataset"] == dataset
+                and r["wall_s"] < theirs[0]["wall_s"]
+                and r["SP"] > theirs[0]["SP"]
+                and r["TC"] > theirs[0]["TC"]
+            ]
+            fastest = min(better, key=lambda r: r["wall_s"], default=None)
+            line[dataset] = (
+                fastest["tool"].removeprefix("supalign") if fastest else "none"
+            )
+        out.append(line)
     return pl.DataFrame(out)
 
 

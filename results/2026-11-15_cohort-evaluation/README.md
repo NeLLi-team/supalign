@@ -1,9 +1,9 @@
 # Cohort evaluation, 2026-11-15
 
-What: timed runs of every supalign mode and of MAFFT, Clustal Omega, FAMSA and
-Kalign on the 940-family cohort of the ARIES comparison (BAliBASE 218,
-HOMSTRAD 571, QuanTest2 151), and the comparison with the tools measured in
-nelli-bio-bench (ARIES, PlaitMSA, Column Accord, PosteriorWeaveGPU, pmsa,
+What: timed runs of every supalign mode and of MAFFT, Clustal Omega, FAMSA,
+Kalign and MSAProbs on the 940-family cohort of the ARIES comparison (BAliBASE
+218, HOMSTRAD 571, QuanTest2 151), and the comparison with the tools measured
+in nelli-bio-bench (ARIES, PlaitMSA, Column Accord, PosteriorWeaveGPU, pmsa,
 MUSCLE).
 
 Why: to test the claim that supalign is more accurate and faster than
@@ -21,6 +21,7 @@ Reproduce:
 
 ```bash
 TIMING_DIR=/dev/shm/supalign-timing ./runall
+TIMING_DIR=/dev/shm/supalign-timing ./runall msaprobs
 pixi run python make_notebook.py
 pixi run jupyter nbconvert --to notebook --execute --inplace evaluation.ipynb
 ```

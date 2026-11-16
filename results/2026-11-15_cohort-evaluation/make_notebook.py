@@ -90,6 +90,11 @@ FRONTIER_NOTE = """## Accuracy-time frontier
 Tools for which no other tool with a complete result on the dataset is both
 at least as fast and at least as accurate (first table: SP, second: TC)."""
 
+DOMINANCE_NOTE = """## Which supalign mode beats each tool
+
+For every other tool and dataset: the fastest supalign mode that is faster
+and has a higher mean SP and a higher mean TC than that tool, or `none`."""
+
 CELLS = [
     ("markdown", INTRO),
     ("code", SETUP),
@@ -107,6 +112,8 @@ CELLS = [
     ("code", "ev.balibase_sets(rows)"),
     ("markdown", FRONTIER_NOTE),
     ("code", 'display(ev.frontier(rows, "SP"))\nev.frontier(rows, "TC")'),
+    ("markdown", DOMINANCE_NOTE),
+    ("code", "ev.dominance(rows)"),
     ("markdown", "## Accuracy against wall time"),
     ("code", 'ev.pareto_figure(rows, Path("accuracy_vs_time"))'),
     ("markdown", CAPTION),

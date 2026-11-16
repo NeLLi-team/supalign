@@ -11,7 +11,7 @@ notebooks under `results/`, and `tasks/METHODS.md`.
 | Aligner (Rust, 31 unit tests) | `supalign/` | done |
 | Teacher and student models | `data/models/` (not in the repository), `ml/`, `train/` | done |
 | Cohort evaluation, 940 families | `results/2026-11-15_cohort-evaluation/` | done |
-| External check, 2,499 sets | `results/2026-11-15_external-sets/` | done |
+| External check, 2,499 sets (939 independent of training and cohort) | `results/2026-11-15_external-sets/` | done |
 | Survey and design | `doc/survey.md`, `doc/design.md` | done |
 | Wiki (local build, not published) | `pixi run -e docs wiki`, output in `work/site/` | done |
 
@@ -23,7 +23,11 @@ notebooks under `results/`, and `tasks/METHODS.md`.
 - Rust encoder reproduces the PyTorch embeddings (cosine 0.99995 and
   0.999998).
 - 720 random inputs in 6 modes give valid alignments.
-- All timed supalign runs use one binary (commit `8eb9a0f`).
+- Timed model-mode runs use the binary of commit `8eb9a0f`, no-model runs
+  that of `d346bc2`; the later commits leave model-mode alignments
+  byte-identical (888 families).
+- For every other tool and every cohort dataset with a complete result, one
+  supalign mode is faster and has a higher mean SP and TC.
 
 ## Open points
 

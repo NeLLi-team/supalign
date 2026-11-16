@@ -23,6 +23,8 @@ LOCAL_TOOLS = {
     "supalign-student": "supalign student (CPU)",
     "supalign": "supalign, no model",
     "supalign-fast": "supalign --fast, no model",
+    "msaprobs": "MSAProbs 0.9.7",
+    "probcons": "ProbCons 1.12",
     "mafft": "MAFFT 7.526 --auto",
     "clustalo": "Clustal Omega 1.2.4",
     "famsa": "FAMSA 2.4.1",
@@ -78,26 +80,34 @@ def published_rows() -> pl.DataFrame:
     )
 
 
+# Subsets of the sets of a benchmark. ``unseen``: no sequence has a detectable
+# homolog among the superfamilies that training could use. ``independent``:
+# unseen, and no reference sequence equals a sequence of a cohort family.
+SUBSETS = {
+    "all": pl.lit(value=True),
+    "unseen": pl.col("training_hits") == 0,
+    "independent": (pl.col("training_hits") == 0) & (pl.col("cohort_overlap") == 0),
+}
+
+
 def all_rows() -> pl.DataFrame:
-    """Rows of every tool, with the training-homolog flag of each set."""
+    """Rows of every tool, with the two flags of each set (see ``SUBSETS``)."""
     rows = pl.concat([local_rows(), published_rows()], how="vertical_relaxed")
-    flags = pl.read_csv(
-        RUNS / "training_homologs.tsv",
-        separator="\t",
-        schema_overrides={"set": pl.String},
-    )
-    return rows.join(flags, on=["bench", "set"], how="left")
+    for name in ("training_homologs.tsv", "cohort_overlap.tsv"):
+        flags = pl.read_csv(
+            RUNS / name, separator="\t", schema_overrides={"set": pl.String}
+        )
+        rows = rows.join(flags, on=["bench", "set"], how="left")
+    return rows
 
 
-def summary(rows: pl.DataFrame, *, unseen_only: bool = False) -> pl.DataFrame:
+def summary(rows: pl.DataFrame, *, subset: str = "all") -> pl.DataFrame:
     """Mean Q and TC per benchmark and tool, one row per tool.
 
     A set that a tool run here failed on scores zero; a benchmark that a tool
-    has not finished is left empty. With ``unseen_only``, only sets without a
-    detectable training homolog are used.
+    has not finished is left empty. ``subset`` is a key of ``SUBSETS``.
     """
-    if unseen_only:
-        rows = rows.filter(pl.col("training_hits") == 0)
+    rows = rows.filter(SUBSETS[subset])
     table = rows.group_by("tool", "bench").agg(
         pl.len().alias("sets"),
         pl.col("q").mean().round(4),
@@ -125,13 +135,15 @@ def summary(rows: pl.DataFrame, *, unseen_only: bool = False) -> pl.DataFrame:
 
 
 def set_counts(rows: pl.DataFrame) -> pl.DataFrame:
-    """Number of sets per benchmark, in total and without a training homolog."""
+    """Number of sets per benchmark in each subset of ``SUBSETS``."""
     one_tool = rows.filter(pl.col("tool") == LOCAL_TOOLS["supalign"])
     return (
         one_tool.group_by("bench")
         .agg(
             pl.len().alias("sets"),
-            (pl.col("training_hits") == 0).sum().alias("unseen sets"),
+            (pl.col("cohort_overlap") > 0).sum().alias("share a cohort sequence"),
+            SUBSETS["unseen"].sum().alias("unseen"),
+            SUBSETS["independent"].sum().alias("independent"),
         )
         .with_columns(pl.col("bench").replace(BENCHES))
         .sort("bench")
@@ -142,14 +154,17 @@ def paired(rows: pl.DataFrame, tool_a: str, tool_b: str) -> pl.DataFrame:
     """Per-set differences ``tool_a - tool_b`` in Q, with a Wilcoxon test."""
     from scipy.stats import wilcoxon  # noqa: PLC0415  # only this report needs scipy
 
+    # A set that one of the tools did not finish is not compared.
     wide = (
-        rows.filter(pl.col("tool").is_in([tool_a, tool_b]))
+        rows.filter(pl.col("tool").is_in([tool_a, tool_b]) & ~pl.col("unfinished"))
         .pivot(on="tool", index=["bench", "set"], values="q")
         .drop_nulls()
     )
     out = []
     for bench, title in BENCHES.items():
         part = wide.filter(pl.col("bench") == bench)
+        if part.height == 0:
+            continue
         delta = (part[tool_a] - part[tool_b]).to_numpy()
         test = wilcoxon(delta) if (delta != 0).any() else None
         out.append(
@@ -194,6 +209,52 @@ def scorer_check(rows: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def dominance(rows: pl.DataFrame, *, subset: str = "all") -> pl.DataFrame:
+    """For every other tool run here and benchmark: the supalign mode that beats it.
+
+    A supalign mode beats a tool on a benchmark when it is faster and has a
+    higher mean Q and a mean TC that is not lower. The cell names the fastest
+    such mode, or ``none``. Shipped scores have no times and are left out, as
+    are benchmarks that a tool did not finish.
+    """
+    table = (
+        rows.filter(SUBSETS[subset] & pl.col("wall_s").is_not_null())
+        .group_by("tool", "bench")
+        .agg(
+            pl.col("q").mean(),
+            pl.col("tc").mean(),
+            pl.col("wall_s").sum(),
+            pl.col("unfinished").any(),
+        )
+        .filter(~pl.col("unfinished"))
+        .to_dicts()
+    )
+    mine = [row for row in table if row["tool"].startswith("supalign")]
+    others = [name for name in LOCAL_TOOLS.values() if not name.startswith("supalign")]
+    out = []
+    for tool in others:
+        line = {"tool": tool}
+        for bench, title in BENCHES.items():
+            theirs = [r for r in table if r["tool"] == tool and r["bench"] == bench]
+            if not theirs:
+                line[title] = None
+                continue
+            better = [
+                r
+                for r in mine
+                if r["bench"] == bench
+                and r["wall_s"] < theirs[0]["wall_s"]
+                and r["q"] > theirs[0]["q"]
+                and r["tc"] >= theirs[0]["tc"]
+            ]
+            fastest = min(better, key=lambda r: r["wall_s"], default=None)
+            line[title] = (
+                fastest["tool"].removeprefix("supalign") if fastest else "none"
+            )
+        out.append(line)
+    return pl.DataFrame(out)
+
+
 def run_records() -> pl.DataFrame:
     """One row per run made here: start, source revision, binary, cores."""
     records = []
@@ -207,9 +268,9 @@ def run_records() -> pl.DataFrame:
     return pl.DataFrame(records).drop("label")
 
 
-def markdown_table(rows: pl.DataFrame, *, unseen_only: bool = False) -> str:
+def markdown_table(rows: pl.DataFrame, *, subset: str = "all") -> str:
     """The summary as a Markdown table, for the README and the wiki."""
-    table = summary(rows, unseen_only=unseen_only)
+    table = summary(rows, subset=subset)
     header = ["Tool"]
     for title in BENCHES.values():
         header += [f"{title} Q", "TC"]
@@ -242,8 +303,8 @@ def main() -> int:
     rows = all_rows()
     for path in (PROJECT / "README.md", PROJECT / "doc" / "index.md"):
         update_marked_block(path, "external-all", markdown_table(rows))
-        unseen = markdown_table(rows, unseen_only=True)
-        update_marked_block(path, "external-unseen", unseen)
+        independent = markdown_table(rows, subset="independent")
+        update_marked_block(path, "external-independent", independent)
     return 0
 
 

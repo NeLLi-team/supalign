@@ -102,6 +102,45 @@ away from cores 24-31 and 56-63, which a separate timing benchmark uses.
   all alternatives were equal or worse (`work/logs/dev_sweep1.log`).
 - `--fast` (no model): core 24, 6 core sequences per added sequence.
 
+## No-model settings, second round (2026-11-16 UTC, dev split only)
+
+After the first full evaluation the no-model modes were the weak point (FAMSA
+on the QuanTest2 frontier, Clustal Omega above the default on OXBench). All
+choices below used the dev split of the cohort (`bench/try.sh`, labels
+`nm-*`, `nmq-*`, `nm3-*`, `nm4-*`, `tf-*` in `work/runs/`); the external
+benchmarks were not used. Commit `2de7bee`.
+
+- Emission temperature 0.7 to 2.0: 1.0 stays best overall (mean of SP and TC
+  0.7732); 0.85 is better on RV11 only.
+- Flanks: `t_ext=0.9` with `t_long=0.01` raises BAliBASE from SP 0.874, TC
+  0.614 to 0.886, 0.629 and HOMSTRAD from 0.838, 0.767 to 0.848, 0.775; RV11
+  from 0.636, 0.404 to 0.680, 0.457. The optimum is flat (`t_ext` 0.85 to
+  0.93, `t_long` 0.003 to 0.01 all within 0.001), so the round values were
+  taken.
+- The same flanks lower QuanTest2 in the core-and-add mode (SP 0.776 against
+  0.786), so that mode keeps the cheap flanks (`large_t_ext`, `large_t_long`).
+- Large families: a core of 24 with 16 core sequences per added sequence
+  gives SP 0.800, TC 0.705 on QuanTest2 against 0.786, 0.688 for a core of 64
+  with 24, in about half the time. The response to the core size is not
+  smooth (core 16: 0.774; core 32: 0.787), so part of this gain can be chance.
+  With a core of 24 the accuracy rises smoothly with the number of core
+  sequences per added sequence (10: 0.791; 12: 0.795; 14: 0.798; 16: 0.800;
+  20: 0.799). The default is 14: with 16 the timed run was 9% slower than
+  FAMSA in a paired timing (102.6 s against 94.1 s, `bench/rematch.py`).
+- Whole-input alignment up to 150 sequences instead of 64: BAliBASE TC 0.632
+  against 0.628 (families of 65 to 142 sequences), at 1.5 times the time.
+- With teacher embeddings none of these changes helps (flanks: mean of SP and
+  TC 0.832 against 0.831; whole-input limit 150: identical scores), so the
+  model modes keep their settings. Check: the new build gives byte-identical
+  alignments to the timed build on 888 families with stored teacher
+  embeddings and on 8 student and fast-with-embeddings runs.
+- Rejected: posterior cutoff 0.002 with 30 entries per row (+0.002, slower),
+  direct weight 1 or 4, three consistency rounds, refinement, softer or
+  harder gap opening, `absent_vote=0`.
+- Dev result of the new defaults: BAliBASE 0.886 / 0.632, HOMSTRAD 0.848 /
+  0.775, QuanTest2 0.800 / 0.705 (before: 0.874 / 0.614, 0.838 / 0.767,
+  0.786 / 0.688). `--fast`: 0.872 / 0.579, 0.848 / 0.775, 0.784 / 0.684.
+
 ## Independent review (2026-11-15)
 
 - Astra through the Codex CLI, read-only, no builds or tests:
@@ -253,6 +292,40 @@ away from cores 24-31 and 56-63, which a separate timing benchmark uses.
   sequences, lengths 0 to about 400, non-standard and lower-case letters) in
   6 modes (no model, `--fast`, core of 4, student, server client, server
   client with core of 4): 720 valid alignments, no failure.
+
+## Second round of timed runs (2026-11-16 UTC)
+
+- No-model rows (default and `--fast`), cohort and external benchmarks:
+  commit `d346bc2`, binary SHA-256 `6cd4d00fe009e2ad...`, cores 8-15, started
+  06:40 UTC (`work/logs/chain3-x.log`). They replace the no-model rows of the
+  first round. The model-mode rows (teacher GPU, teacher CPU, student) stay
+  from commit `8eb9a0f`; the later commits leave their alignments
+  byte-identical (888 families with stored teacher embeddings, 8 student and
+  fast-with-embeddings runs).
+- MSAProbs 0.9.7 (`msaprobs -num_threads 8 IN -o OUT`): cohort BAliBASE and
+  HOMSTRAD (`runall msaprobs`; one failure, HOMSTRAD-igV), external SABRE and
+  OXBench. ProbCons 1.12 (`probcons IN > OUT`, one thread): external SABRE
+  and OXBench (`runall consistency-baselines`). Neither was run on QuanTest2
+  or PREFAB 4 (cost).
+- Paired timings (`bench/rematch.py`: both commands back to back on each
+  input, alternating order, same cores):
+  - QuanTest2, FAMSA against the no-model default: 92.5 s against 86.5 s
+    (cores 8-15). With 16 core sequences per added sequence: 94.1 s against
+    102.6 s.
+  - SABRE, MSAProbs against the teacher mode with the GPU server: 15.3 s
+    against 14.7 s (cores 0-7, while the no-model timed runs used cores 8-15).
+  - HOMSTRAD, the same pair: 17.0 s (one failure) against 17.2 s.
+- External sets and the cohort: `extbench.py overlap` flags a set when a
+  reference sequence equals a sequence of a cohort family: 1,224 of 2,499
+  sets (SABRE 270, OXBench 186, PREFAB 4 768). Independent sets (no shared
+  sequence and no training homolog): 89, 197 and 653.
+- Scorer check with the same tool and version: ProbCons 1.12 run here gives
+  the shipped ProbCons 1.12 Q and TC on 395 of 395 OXBench sets and on 336 of
+  423 SABRE sets; wherever Q agrees, TC agrees.
+- Survey coverage: `gh api --paginate "orgs/biocode-arena/repos?per_page=100"`
+  lists 144 repositories, 20 of them MSA tools; their README design
+  statements were read again (`gh api repos/biocode-arena/<name>/readme`) and
+  are tabulated in `doc/survey.md`. nelli-bio-bench holds 25 MSA submissions.
 
 ## Guards added after the timed runs
 

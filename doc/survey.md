@@ -61,6 +61,46 @@ moves the mean TC by 0.044.
 Cost: O(N^2 L^2) for pairs and O(N^3 L) for consistency, with no banding.
 PosteriorWeaveGPU ran out of memory on nine 1000-sequence families.
 
+## Coverage of the biocode-arena organization
+
+The organization held 144 repositories on 2026-11-15 (`gh api
+orgs/biocode-arena/repos`): 16 assembly, 18 binning, 19 clustering, 12 gene
+calling, 18 homology search, 20 MSA, 18 phylogeny, 11 read mapping and 12
+variant calling tools. All 20 MSA repositories are listed below. The design
+lines come from each repository's README and notes and, for the strongest
+tools, from the source; the README statements of all 20 were read again on
+2026-11-16. "TC" is the mean arena total-column score in the results feed of
+nelli-bio-bench, where the survey recorded it.
+
+| Repository | Design | TC |
+| --- | --- | --- |
+| `msa-posteriorweavegpu` | Ensemble of pair-HMM and partition-function posteriors (weighted root mean square), consistency, second pass with profile emissions, GPU kernel | 0.635 |
+| `msa-posteriorweave` | Three models (global and local Gonnet 250 partition function, BLOSUM62 pair HMM), consistency, expected-accuracy progressive stage, refinement | top ten |
+| `msa-plaitmsa` | Double-affine pair HMM with BLOSUM62 odds, guide distance from posteriors, two weighted consistency rounds, flattening for small divergent families | top ten |
+| `msa-column-accord` | Posteriors from BLOSUM62, BLOSUM45 and Gonnet, sparse consistency, up to 60 refinement passes | top ten |
+| `msa-pmsa` | Five-state pair HMM (BLOSUM62 odds at temperature 0.85), two consistency rounds, zero-gap-cost progressive stage, up to 100 random split refinements | top ten |
+| `msa-fable` | ProbCons and MSAProbs style: five-state pair HMM, two consistency rounds with direct weight 4, split refinement | top ten |
+| `msa-triocons` | Averaged posteriors of BLOSUM45 and BLOSUM50 pair HMMs, consistency, partition refinement | top ten |
+| `msa-palisade` | Pair posteriors, sequence weights, consistency, progressive profile alignment | top ten |
+| `msa-chorusmsa` | Pair-HMM and partition-function posteriors at three horizons, profile re-estimation, accept-if-better refinement; slow (826 s mean) | 0.603 |
+| `msa-latticealign` | BLOSUM62 three-state posteriors, two consistency passes, tree-split refinement (215 lines) | 0.598 |
+| `msa-resichord` | ProtT5 cosine similarity as pair-HMM emission, consistency, refinement; best BAliBASE TC in its working runs (0.748 and 0.619), weights missing from the repository | 0.342 |
+| `msa-guideweave` | Python; k-mer guide tree, profile alignment with a residue-match library; very slow | 0.489 |
+| `msa-posteriorloom` | Pair-HMM posteriors plus local alignment paths, progressive profiles | 0.483 |
+| `msa-helixweave` | Pair HMM and consistency (709 lines) | 0.475 |
+| `msa-profile-stitch` | k-mer and local-alignment guide tree, affine-gap profile merging, single-sequence refinement | 0.425 |
+| `msa-sparkalign` | C; k-mer or identity guide tree, BLOSUM62 profiles, refinement | 0.400 |
+| `msa-threadalign` | UPGMA and profile alignment with MUSCLE-style consistency; valid on RV11-12 only | 0.373 |
+| `msa-cborg-ultra-high-gpu-20261114-v1` | GPU all-pairs BLOSUM62 scores for the guide tree, sparse consistency, accept-if-better refinement | 0.363 |
+| `msa-petalalign` | 3-mer guide tree, pairwise residue correspondences as bonuses in a three-state profile alignment, tree-edge refinement | not recorded |
+| `msa-profalign` | Word-based distances, profile alignment with column gap costs, partition realignment | not recorded |
+
+nelli-bio-bench holds 25 MSA submissions (`submissions/msa/`); these are the
+25 AI-written aligners of this survey. The 20 repositories publish 20 of
+them. The others were read as submissions, among them SpiralAlign and Tessera
+(both among the ten strongest), a second tool named PrismAlignGPU and a
+ProbCons-style tool by Grok that is not in the results feed.
+
 ## ARIES
 
 ARIES (Hoang, Armour-Garb and Singh, bioRxiv 2026, doi:10.64898/2026.01.02.697423)

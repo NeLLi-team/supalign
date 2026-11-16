@@ -6,7 +6,8 @@
 #
 # Usage: results/2026-11-15_external-sets/runall [STAGE...]
 #   stages: prepare homologs classical fast teacher-gpu student baselines
-#   (default: all). FORCE=1 reruns finished sets.
+#   consistency-baselines (default: all but the last). FORCE=1 reruns
+#   finished sets.
 #
 # Needs: the release binary, the packed student model, a free GPU 0 for the
 # teacher-gpu stage, and data/train/ for the homologs stage.
@@ -56,14 +57,15 @@ stage_homologs() {
     "${EXT[@]}" homologs --threads 8 --cores "$CORES"
 }
 
-timed() {  # LABEL COMMAND
-    local label="$1" started revision dirty=false rerun=()
+timed() {  # LABEL COMMAND [BENCHMARKS]
+    local label="$1" benches="${3:-sabre,ox,prefab4}" started revision dirty=false rerun=()
     [[ -z "${FORCE:-}" ]] || rerun=(--rerun)
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     revision="$(git -C "$ROOT" rev-parse HEAD)"
     [[ -z "$(git -C "$ROOT" status --porcelain -- supalign)" ]] || dirty=true
     SUPALIGN_EXT_RUNS="$TIMING_DIR/runs-ext" SUPALIGN_EXT_COLLECTION="$TIMING_DIR/bench1.0" \
-        "${EXT[@]}" run --tool "$label" --cmd "$2" --threads 8 --cores "$CORES" "${rerun[@]}" \
+        "${EXT[@]}" run --tool "$label" --cmd "$2" --threads 8 --cores "$CORES" \
+        --benches "$benches" "${rerun[@]}" \
         > "$ROOT/work/logs/ext-$label.log" 2>&1
     mkdir -p "$ROOT/work/runs-ext/$label"
     cp -r "$TIMING_DIR/runs-ext/$label/." "$ROOT/work/runs-ext/$label/"
@@ -107,6 +109,13 @@ stage_baselines() {
     timed famsa "$ENV_BIN/famsa -t 7 {in} {out}"
     timed clustalo "$ENV_BIN/clustalo -i {in} -o {out} --outfmt=fa --threads={threads} --force"
     PATH="$ENV_BIN:$PATH" timed mafft "mafft --auto --thread {threads} {in} > {out}"
+}
+
+stage_consistency_baselines() {
+    # Classical consistency aligners. PREFAB 4 is left out: ProbCons runs on
+    # one thread and would need hours there; the collection ships its scores.
+    timed msaprobs "$ENV_BIN/msaprobs -num_threads {threads} {in} -o {out}" sabre,ox
+    timed probcons "$ENV_BIN/probcons {in} > {out}" sabre,ox
 }
 
 stages=("$@")

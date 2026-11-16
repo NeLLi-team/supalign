@@ -98,3 +98,24 @@ Commands and versions are in `tasks/METHODS.md`.
   row. Commit `b6b09b5` bounds settings and embedding scores. The guarded
   build gives byte-identical alignments on all 940 families without a model
   and on 879 families with stored teacher embeddings.
+
+## 2026-11-16 UTC, second round: no-model mode and stronger baselines
+
+- Goal: close the gaps left by the first evaluation (FAMSA on the QuanTest2
+  frontier, the no-model mode below classical tools on external benchmarks)
+  and add the strongest classical consistency tools.
+- Did: dev-split sweeps of the no-model settings (`bench/try.sh`, labels
+  `nm-*`, `nmq-*`); new defaults in commits `2de7bee` and `d346bc2`;
+  MSAProbs and ProbCons runs; paired timings (`bench/rematch.py`); overlap of
+  external sets with the cohort (`extbench.py overlap`).
+- QC: model-mode alignments byte-identical on 888 families; 31 unit tests.
+- Result: no-model default on the test split BAliBASE 0.870 / 0.598 (before
+  0.852 / 0.573), HOMSTRAD 0.852 / 0.794 (0.847 / 0.789), QuanTest2 0.784 /
+  0.690 in 61 s (0.798 / 0.708 in 151 s). On all families every other tool
+  is beaten on every dataset by a supalign mode that is faster and has a
+  higher mean SP and TC. External: the no-model default is now above MAFFT,
+  Clustal Omega and Kalign and about 0.02 below ProbCons and MSAProbs.
+- Interpretation: costly short flanks help trimmed, distantly related
+  sequences; the gain for large families from a smaller core was partly
+  chance (lower on the test split) but halves the time.
+- Next check: none planned; proposals are in `doc/index.md`.

@@ -5,7 +5,8 @@
 # score table exists is skipped; pass FORCE=1 to rerun everything.
 #
 # Usage: results/2026-11-15_cohort-evaluation/runall [STAGE...]
-#   stages: classical fast baselines student teacher-cpu teacher-gpu  (default: all)
+#   stages: classical fast baselines msaprobs student teacher-cpu teacher-gpu
+#   (default: all but msaprobs)
 #
 # Needs: the release binary (cargo build --release in supalign/), the packed
 # models in data/models/, the cohort (bench/evalmsa.py prepare), a free GPU 0
@@ -84,6 +85,12 @@ stage_baselines() {
     timed base-famsa "$ENV_BIN/famsa -t 7 {in} {out}"
     PATH="$ENV_BIN:$PATH" timed base-mafft "mafft --auto --thread {threads} {in} > {out}"
     timed base-clustalo "$ENV_BIN/clustalo -i {in} -o {out} --outfmt=fa --threads={threads} --force"
+}
+
+stage_msaprobs() {
+    # The strongest classical consistency aligner in the environment. It does
+    # not scale to the 1,000-sequence families of QuanTest2.
+    timed base-msaprobs "$ENV_BIN/msaprobs -num_threads {threads} {in} -o {out}" BAliBASE,HOMSTRAD
 }
 
 stage_student() {

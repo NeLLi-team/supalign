@@ -51,12 +51,17 @@ ALL = """## All sets
 Mean Q and TC per benchmark; summed wall time in seconds for the tools run
 here (one process call per set, 8 threads)."""
 
-UNSEEN = """## Sets without a training homolog
+UNSEEN = """## Subsets that are independent of training and of the cohort
 
-The teacher was trained on CATH domain pairs, and the three sets were not
-excluded from that training data. A set counts as unseen when none of its
-sequences hits (MMseqs2, E-value at most 0.01) a CATH S40 domain of a
-superfamily that training could use. The table below uses only those sets."""
+Two things can favour supalign on these benchmarks. The teacher was trained
+on CATH domain pairs, and the benchmarks were not excluded from that training
+data. A set counts as *unseen* when none of its sequences hits (MMseqs2,
+E-value at most 0.01) a CATH S40 domain of a superfamily that training could
+use. And about half of the sets hold a reference sequence that is also in a
+cohort family, on which the settings were chosen. A set counts as
+*independent* when it is unseen and shares no reference sequence with the
+cohort. The first table counts the sets; the second and third give the scores
+on the unseen and on the independent sets."""
 
 PAIRED = """## Paired comparisons
 
@@ -73,9 +78,21 @@ for mine, other in (
 ):
     print(mine, "minus", other)
     display(ev.paired(rows, mine, other))
-unseen = rows.filter(pl.col("training_hits") == 0)
-print(teacher, "minus MAFFT 7.526 --auto, sets without a training homolog")
-display(ev.paired(unseen, teacher, "MAFFT 7.526 --auto"))"""
+independent = rows.filter(ev.SUBSETS["independent"])
+for mine, other in (
+    (teacher, "MUMMALS (2008), shipped scores"),
+    (teacher, "MSAProbs 0.9.7"),
+    ("supalign student (CPU)", "MUMMALS (2008), shipped scores"),
+    (plain, "MAFFT 7.526 --auto"),
+):
+    print(mine, "minus", other, "on the independent sets")
+    display(ev.paired(independent, mine, other))"""
+
+DOMINANCE_NOTE = """## Which supalign mode beats each tool
+
+For every other tool run here and benchmark: the fastest supalign mode that is
+faster and has a higher mean Q and a mean TC that is not lower, on all sets,
+or `none`. On PREFAB 4 Q equals TC, because two sequences are scored."""
 
 CELLS = [
     ("markdown", INTRO),
@@ -85,7 +102,11 @@ CELLS = [
     ("markdown", ALL),
     ("code", "ev.summary(rows)"),
     ("markdown", UNSEEN),
-    ("code", "display(ev.set_counts(rows))\nev.summary(rows, unseen_only=True)"),
+    ("code", "ev.set_counts(rows)"),
+    ("code", 'ev.summary(rows, subset="unseen")'),
+    ("code", 'ev.summary(rows, subset="independent")'),
+    ("markdown", DOMINANCE_NOTE),
+    ("code", "ev.dominance(rows)"),
     ("markdown", PAIRED),
     ("code", PAIRED_CODE),
 ]
