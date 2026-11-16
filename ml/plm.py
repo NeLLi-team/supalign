@@ -4,6 +4,7 @@ Sequences longer than the model window are embedded in overlapping tiles and
 blended with weights that fall off towards the tile edges.
 """
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,8 +13,14 @@ import torch
 from torch import nn
 from transformers import AutoTokenizer, EsmModel
 
+# ESM-2 650M weights (revision 08e4846e): by default the copy of the sibling
+# benchmark checkout; SUPALIGN_ESM2_650M names another directory.
 ESM2_650M = Path(
-    "/home/fschulz/dev/nelli-bio-bench/data/models/aries/esm2-650M-08e4846e"
+    os.environ.get(
+        "SUPALIGN_ESM2_650M",
+        Path(__file__).resolve().parents[2]
+        / "nelli-bio-bench/data/models/aries/esm2-650M-08e4846e",
+    )
 )
 # Every other letter is read as X, as in the Rust encoder.
 STANDARD = frozenset("ACDEFGHIKLMNPQRSTVWYX")

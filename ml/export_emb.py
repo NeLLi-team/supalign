@@ -121,7 +121,8 @@ def write_family(
 ) -> None:
     """Write the embeddings of one family; the file appears only when complete."""
     partial = path.with_name(path.name + ".partial")
-    with partial.open("wb") as handle:
+    # Exclusive creation: an existing file of that name is never replaced.
+    with partial.open("xb") as handle:
         handle.write(MAGIC)
         handle.write(
             struct.pack("<IIff", len(vectors), vectors[0].shape[1], scale, null)

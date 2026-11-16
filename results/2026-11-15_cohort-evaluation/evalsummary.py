@@ -16,6 +16,10 @@ RUNS = PROJECT / "work" / "runs"
 DATASETS = ("BAliBASE", "HOMSTRAD", "QuanTest2")
 N_FAMILIES = {"BAliBASE": 218, "HOMSTRAD": 571, "QuanTest2": 151}
 
+# Statuses of a family that a tool has not finished: not run, interrupted, or
+# without a record. A dataset with such a family is not reported or compared.
+UNFINISHED = ("pending", "running", "missing")
+
 # Runs made here: label -> display name.
 LOCAL_TOOLS = {
     "final-teacher-gpu": "supalign teacher (GPU embeddings)",
@@ -147,7 +151,7 @@ def summary(rows: pl.DataFrame, split: str | None = None) -> pl.DataFrame:
             pl.col("tc").sum().alias("tc_sum"),
             pl.col("wall_s").sum().alias("wall_s"),
             (pl.col("status") == "ok").sum().alias("n_ok"),
-            (pl.col("status") != "pending").sum().alias("n_terminal"),
+            (~pl.col("status").is_in(UNFINISHED)).sum().alias("n_terminal"),
         )
         .join(sizes, on="dataset")
         .with_columns(
@@ -213,6 +217,36 @@ def provenance() -> str:
     return "\n".join(lines)
 
 
+def frontier(rows: pl.DataFrame, metric: str = "SP") -> pl.DataFrame:
+    """Tools on the accuracy-time frontier of each dataset.
+
+    A tool is on the frontier when no other tool with a complete result on
+    that dataset is at least as fast and at least as accurate, and better in
+    one of the two. One row per frontier tool, fastest first.
+    """
+    table = summary(rows).filter(pl.col("complete"))
+    out = []
+    for dataset in DATASETS:
+        part = table.filter(pl.col("dataset") == dataset).to_dicts()
+        for tool in sorted(part, key=lambda row: row["wall_s"]):
+            dominated = any(
+                other["wall_s"] <= tool["wall_s"]
+                and other[metric] >= tool[metric]
+                and (other["wall_s"] < tool["wall_s"] or other[metric] > tool[metric])
+                for other in part
+            )
+            if not dominated:
+                out.append(
+                    {
+                        "dataset": dataset,
+                        "tool": tool["tool"],
+                        "time (s)": round(tool["wall_s"]),
+                        metric: round(tool[metric], 4),
+                    }
+                )
+    return pl.DataFrame(out)
+
+
 def run_records() -> pl.DataFrame:
     """One row per timed run made here: start, source revision, binary, cores."""
     records = []
@@ -240,7 +274,7 @@ def paired(
 
     if split is not None:
         rows = rows.filter(pl.col("split") == split)
-    pending = pl.col("status") == "pending"
+    pending = pl.col("status").is_in(UNFINISHED)
     first = rows.filter(pl.col("tool") == tool_a).select(
         "dataset",
         "key",
@@ -341,7 +375,15 @@ def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
         ax.set_xscale("log")
         ax.set_xlabel("summed wall time, 8 threads (s)")
         ax.set_ylabel("mean SP")
-        ax.text(0.02, 0.97, dataset, transform=ax.transAxes, va="top", fontsize=10)
+        ax.text(
+            0.98,
+            0.03,
+            dataset,
+            transform=ax.transAxes,
+            ha="right",
+            va="bottom",
+            fontsize=10,
+        )
     key = axes[3]
     key.axis("off")
     for name, index in number.items():

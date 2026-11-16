@@ -63,6 +63,11 @@ def main() -> int:
     run.add_argument("--threads", type=int, default=8)
     run.add_argument("--cores", default="", help="taskset core list")
     run.add_argument("--rerun", action="store_true", help="ignore finished outputs")
+    run.add_argument(
+        "--reverse",
+        action="store_true",
+        help="take the sets in reverse order (a second runner on other cores)",
+    )
     score = commands.add_parser("score", help="score a tool's outputs")
     score.add_argument("--tool", required=True)
     homologs = commands.add_parser("homologs", help="flag sets with training homologs")
@@ -91,13 +96,17 @@ def run_tool(args: argparse.Namespace) -> None:
     """Run the tool on every set, one at a time; finished outputs are kept."""
     total = 0.0
     failed = 0
-    for bench, set_id in set_ids():
+    ids = set_ids()
+    if args.reverse:
+        ids.reverse()
+    for bench, set_id in ids:
         work = RUNS / args.tool / bench / set_id
         record_path = work / "run.json"
         record = {"status": "missing"}
         if record_path.exists() and not args.rerun:
             record = json.loads(record_path.read_text(encoding="utf-8"))
-        if record["status"] != "ok":
+        # A finished set is reused only while its alignment exists.
+        if record["status"] != "ok" or not (work / "out.afa").exists():
             fasta = COLLECTION / bench / "in" / set_id
             record = run_set(fasta, work, args.cmd, args.threads, args.cores)
             record_path.write_text(json.dumps(record), encoding="utf-8")
@@ -150,6 +159,8 @@ def score_tool(tool: str) -> None:
         if (work / "run.json").exists():
             record = json.loads((work / "run.json").read_text(encoding="utf-8"))
         q = tc = 0.0
+        if record["status"] == "ok" and not (work / "out.afa").exists():
+            record["status"] = "missing"
         if record["status"] == "ok":
             try:
                 test = msascore.read_fasta(work / "out.afa")

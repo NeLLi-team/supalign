@@ -43,7 +43,7 @@ point per tool with a complete result; the key is on the right. Filled circles
 in the accent colour are supalign modes; grey squares are other tools. Time
 axis: log scale, seconds, one process call per family at 8 threads; ARIES,
 PosteriorWeaveGPU and the GPU mode of supalign also use one GPU. Up and to the
-left is better."""
+left is better. On HOMSTRAD the two no-model modes of supalign coincide."""
 
 SETUP = """import sys
 from pathlib import Path
@@ -85,6 +85,11 @@ OTHERS_NOTE = """## Student and no-model modes against PlaitMSA
 PlaitMSA has the best mean accuracy among the tools without a language model
 that completed all three datasets."""
 
+FRONTIER_NOTE = """## Accuracy-time frontier
+
+Tools for which no other tool with a complete result on the dataset is both
+at least as fast and at least as accurate (first table: SP, second: TC)."""
+
 CELLS = [
     ("markdown", INTRO),
     ("code", SETUP),
@@ -100,6 +105,8 @@ CELLS = [
     ("code", OTHERS),
     ("markdown", "## BAliBASE by reference set (all families)"),
     ("code", "ev.balibase_sets(rows)"),
+    ("markdown", FRONTIER_NOTE),
+    ("code", 'display(ev.frontier(rows, "SP"))\nev.frontier(rows, "TC")'),
     ("markdown", "## Accuracy against wall time"),
     ("code", 'ev.pareto_figure(rows, Path("accuracy_vs_time"))'),
     ("markdown", CAPTION),

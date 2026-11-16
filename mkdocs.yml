@@ -13,6 +13,7 @@ nav:
   - Overview: index.md
   - Results:
       - Cohort evaluation (executed notebook): results/evaluation.ipynb
+      - External sets (executed notebook): results/external.ipynb
   - Explanation:
       - How supalign works: design.md
       - Survey of prior tools: survey.md

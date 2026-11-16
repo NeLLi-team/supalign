@@ -4,10 +4,6 @@ name = "supabiocode"
 platforms = ["linux-64"]
 version = "0.1.0"
 
-[tasks]
-# Build the wiki: copy the executed notebook into the docs tree, then build.
-wiki = { cmd = "mkdir -p doc/results && cp results/2026-11-15_cohort-evaluation/evaluation.ipynb results/2026-11-15_cohort-evaluation/accuracy_vs_time.png doc/results/ && mkdocs build --strict", cwd = "." }
-
 # default: evaluation harness, reference aligners and structure tools.
 [dependencies]
 python = "3.12.*"
@@ -52,6 +48,11 @@ t-coffee = ">=13.46"
 python = "3.12.*"
 mkdocs-material = ">=9.5"
 mkdocs-jupyter = ">=0.25"
+
+# Build the wiki: copy the executed notebooks into the docs tree, then build.
+# Run with: pixi run -e docs wiki
+[feature.docs.tasks]
+wiki = { cmd = "mkdir -p doc/results && cp results/2026-11-15_cohort-evaluation/evaluation.ipynb results/2026-11-15_cohort-evaluation/accuracy_vs_time.png results/2026-11-15_external-sets/external.ipynb doc/results/ && mkdocs build --strict", cwd = "." }
 
 [environments]
 ml = { features = ["ml"], no-default-feature = true }

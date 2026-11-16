@@ -15,6 +15,8 @@ RUNS = PROJECT / "work" / "runs-ext"
 COLLECTION = PROJECT / "data" / "bench" / "external" / "drive5-bench" / "bench1.0"
 BENCHES = {"sabre": "SABRE", "ox": "OXBench", "prefab4": "PREFAB 4"}
 
+COLUMNS = ["tool", "bench", "set", "q", "tc", "wall_s", "failed", "unfinished"]
+
 # Runs made here: label -> display name.
 LOCAL_TOOLS = {
     "supalign-teacher-gpu": "supalign teacher (GPU embeddings)",
@@ -48,10 +50,13 @@ def local_rows() -> pl.DataFrame:
                 path, separator="\t", schema_overrides={"set": pl.String}
             )
             frames.append(
-                table.with_columns(tool=pl.lit(name), failed=pl.col("status") != "ok")
+                table.with_columns(
+                    tool=pl.lit(name),
+                    failed=pl.col("status") != "ok",
+                    unfinished=pl.col("status").is_in(["missing", "running"]),
+                )
             )
-    columns = ["tool", "bench", "set", "q", "tc", "wall_s", "failed"]
-    return pl.concat(frames).select(columns)
+    return pl.concat(frames).select(COLUMNS)
 
 
 def published_rows() -> pl.DataFrame:
@@ -63,12 +68,12 @@ def published_rows() -> pl.DataFrame:
             text = (COLLECTION / bench / "qscore" / method).read_text(encoding="utf-8")
             for line in text.splitlines():
                 fields = dict(part.split("=", 1) for part in line.split(";"))
-                set_id = fields["Test"].rsplit("/", 1)[1]
+                # The reference path names the set; test file names vary.
+                set_id = fields["Ref"].rsplit("/", 1)[1]
                 if set_id in known:
                     q, tc = float(fields["Q"]), float(fields["TC"])
-                    rows.append((name, bench, set_id, q, tc, None, False))
-    columns = ["tool", "bench", "set", "q", "tc", "wall_s", "failed"]
-    return pl.DataFrame(rows, schema=columns, orient="row").unique(
+                    rows.append((name, bench, set_id, q, tc, None, False, False))
+    return pl.DataFrame(rows, schema=COLUMNS, orient="row").unique(
         ["tool", "bench", "set"]
     )
 
@@ -87,8 +92,9 @@ def all_rows() -> pl.DataFrame:
 def summary(rows: pl.DataFrame, *, unseen_only: bool = False) -> pl.DataFrame:
     """Mean Q and TC per benchmark and tool, one row per tool.
 
-    A set that a tool run here failed on scores zero. With ``unseen_only``,
-    only sets without a detectable training homolog are used.
+    A set that a tool run here failed on scores zero; a benchmark that a tool
+    has not finished is left empty. With ``unseen_only``, only sets without a
+    detectable training homolog are used.
     """
     if unseen_only:
         rows = rows.filter(pl.col("training_hits") == 0)
@@ -98,7 +104,10 @@ def summary(rows: pl.DataFrame, *, unseen_only: bool = False) -> pl.DataFrame:
         pl.col("tc").mean().round(4),
         pl.col("wall_s").sum().round(0).cast(pl.Int64).alias("s"),
         pl.col("failed").sum().alias("failures"),
+        pl.col("unfinished").any().alias("unfinished"),
     )
+    # A benchmark that a tool has not finished is left empty.
+    table = table.filter(~pl.col("unfinished"))
     order = {
         name: i
         for i, name in enumerate([*LOCAL_TOOLS.values(), *PUBLISHED_TOOLS.values()])
@@ -215,3 +224,28 @@ def markdown_table(rows: pl.DataFrame, *, unseen_only: bool = False) -> str:
             cells += ["n/a", "n/a"] if q is None else [f"{q:.3f}", f"{tc:.3f}"]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
+
+
+def update_marked_block(path: Path, name: str, content: str) -> None:
+    """Replace the text between ``<!-- name:start -->`` and ``<!-- name:end -->``."""
+    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+    text = path.read_text(encoding="utf-8")
+    head, _, rest = text.partition(start)
+    _, _, tail = rest.partition(end)
+    if not rest or not tail:
+        raise ValueError(f"{path}: markers of block {name!r} not found")
+    path.write_text(f"{head}{start}\n{content}\n{end}{tail}", encoding="utf-8")
+
+
+def main() -> int:
+    """Write the result tables into the README and the wiki landing page."""
+    rows = all_rows()
+    for path in (PROJECT / "README.md", PROJECT / "doc" / "index.md"):
+        update_marked_block(path, "external-all", markdown_table(rows))
+        unseen = markdown_table(rows, unseen_only=True)
+        update_marked_block(path, "external-unseen", unseen)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

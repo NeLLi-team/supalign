@@ -40,7 +40,8 @@ COHORT = Path(
     os.environ.get("SUPALIGN_COHORT", PROJECT / "data" / "bench" / "paper940")
 )
 RUNS = Path(os.environ.get("SUPALIGN_RUNS", PROJECT / "work" / "runs"))
-SOURCE = Path("/home/fschulz/dev/nelli-bio-bench")
+# The benchmark campaign whose cohort is copied: a sibling checkout by default.
+SOURCE = Path(os.environ.get("NELLI_BIO_BENCH", PROJECT.parent / "nelli-bio-bench"))
 SOURCE_DATA = SOURCE / "data" / "aries-paper-20261114"
 SOURCE_BASELINES = (
     SOURCE / "work" / "aries-benchmark-20261114" / "paper" / "paper-families.json"
@@ -266,14 +267,17 @@ def score_output(family: Family, out_root: Path) -> dict:
     }
     out = out_root / family.key / "out.afa"
     run_json = out.with_name("run.json")
-    if not run_json.exists() or not out.exists():
+    if not run_json.exists():
         return row
+    # The recorded time counts also when the run failed or wrote nothing.
     run = json.loads(run_json.read_text(encoding="utf-8"))
     row["wall_s"] = run["wall_s"]
     if run["status"] != "ok":
         # A run that failed, timed out or was interrupted scores zero,
         # whatever it wrote.
         row["status"] = run["status"]
+        return row
+    if not out.exists():
         return row
     try:
         test = {name: seq.upper() for name, seq in msascore.read_fasta(out).items()}

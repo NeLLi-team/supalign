@@ -55,4 +55,5 @@ memory.md
 .memd/
 tasks/*
 !tasks/METHODS.md
+!tasks/methods-*.md
 doc/results/
