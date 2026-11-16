@@ -1,7 +1,7 @@
 # Handoff: MSA - supalign built, reviewed and evaluated
 **Date:** 2026-11-15
 **Branch:** main
-**HEAD:** 91e9efe
+**HEAD:** ee11ec7
 
 ## Context & Status
 
@@ -17,7 +17,10 @@ and on three external benchmarks. In teacher mode it has a higher mean SP
 and TC than every other aligner with a complete result on BAliBASE, HOMSTRAD
 and QuanTest2 (ten aligners; eight on QuanTest2) and is 13 to 179 times
 faster than ARIES. The `--fast` no-model mode is the fastest
-tool on every dataset. The repository is local: nothing was pushed, published
+tool on every dataset. After a second round (no-model mode retuned on the dev
+split, MSAProbs and ProbCons added), every other tool is beaten on every
+cohort dataset by a supalign mode that is faster and has a higher mean SP and
+TC. The repository is local: nothing was pushed, published
 or deployed.
 
 Start reading at `doc/index.md` (results, limits, proposals), then
@@ -73,7 +76,9 @@ Start reading at `doc/index.md` (results, limits, proposals), then
 | Votes of sequences that lack a region: full for inputs aligned as a whole, none in the core of large families | Dev split: BAliBASE SP 0.916 against 0.905; QuanTest2 SP 0.874 against 0.818 |
 | Test every row for lost probability | Review 2 built a case that the earlier checks missed; alignments of compared families unchanged |
 | Time all supalign modes with one binary (commit `8eb9a0f`) and add the input guards afterwards (`b6b09b5`) | The guards change no alignment (940 and 879 families compared), so a fourth timed rerun was not needed |
-| Report the frontier honestly: FAMSA is on it for QuanTest2 | No no-model preset is both faster and more accurate than FAMSA there |
+| No-model defaults differ by input size (commits `2de7bee`, `d346bc2`) | Dev split: costly short flanks help inputs aligned as a whole (BAliBASE SP 0.874 to 0.886) and hurt the core-and-add mode; a core of 24 with 14 core sequences per added sequence is faster than FAMSA on QuanTest2 at the same accuracy |
+| Model modes keep their settings | The same changes gave no dev gain with teacher embeddings, so no rerun was needed |
+| Report external results also on independent sets | Half of the external sets share a reference sequence with the cohort |
 
 ## Knowledge Capture
 
@@ -111,8 +116,9 @@ Start reading at `doc/index.md` (results, limits, proposals), then
 ### Next Steps
 1. Chef decides where the code goes (GitHub repository, push) and whether to
    submit the no-model mode to the arena.
-2. If the work continues: test a no-model setting between `--fast` and the
-   default on QuanTest2, and skip the row test for pairs without underflow
+2. If the work continues: close the gap of the no-model mode to ProbCons and
+   MSAProbs on SABRE and PREFAB 4 (posteriors from several matrices or a
+   partition function), and skip the row test for pairs without underflow
    (both in `doc/index.md`, "AI-proposed future work").
 3. Embed only the core with the teacher for large families, to cut the GPU
    time of QuanTest2.
