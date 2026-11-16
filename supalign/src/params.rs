@@ -132,8 +132,11 @@ impl Params {
         if 2.0 * (self.d1 + self.d2) >= 1.0 {
             return Err("2 * (d1 + d2) must be below 1".to_string());
         }
-        if !(self.t_open > 0.0 && self.t_open <= 1.0) {
-            return Err(format!("t_open must be in (0, 1], got {}", self.t_open));
+        // The lower bounds of t_open, temp and the upper bound of sub_mix keep
+        // every emission odds and flank weight far inside the single-precision
+        // range (see `pairhmm::EMISSION_RANGE`).
+        if !(self.t_open >= 1e-6 && self.t_open <= 1.0) {
+            return Err(format!("t_open must be in [1e-6, 1], got {}", self.t_open));
         }
         for (name, value) in [("t_ext", self.t_ext), ("t_long_ext", self.t_long_ext)] {
             if !(value > 0.0 && value <= 1.0) {
@@ -143,8 +146,8 @@ impl Params {
         if !(0.0..=1.0).contains(&self.t_long) {
             return Err(format!("t_long must be in [0, 1], got {}", self.t_long));
         }
-        if self.temp <= 0.0 || self.sub_mix < 0.0 {
-            return Err("temp must be positive and sub_mix must not be negative".to_string());
+        if !(self.temp >= 0.25 && (0.0..=4.0).contains(&self.sub_mix)) {
+            return Err("temp must be at least 0.25 and sub_mix in [0, 4]".to_string());
         }
         if !(self.cutoff > 0.0 && self.cutoff < 1.0) {
             return Err(format!(
@@ -267,7 +270,11 @@ mod tests {
         assert!(params.validate().is_err());
         // Values that would make a consistency denominator zero, or that
         // are infinite once stored in single precision.
-        for bad in ["direct=-1", "direct=0", "emb_gain=1e100", "factor_cutoff=1"] {
+        let out_of_range = ["t_open=1e-30", "temp=0.01", "sub_mix=50"];
+        for bad in ["direct=-1", "direct=0", "emb_gain=1e100", "factor_cutoff=1"]
+            .into_iter()
+            .chain(out_of_range)
+        {
             let mut params = Params::default();
             params.set(bad).unwrap();
             assert!(params.validate().is_err(), "{bad} accepted");

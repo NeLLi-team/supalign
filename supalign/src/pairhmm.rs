@@ -107,6 +107,14 @@ impl Workspace {
 /// end keeps a non-zero weight in single precision.
 const FLANK_FLOOR: f64 = 1e-24;
 
+/// Emission odds that `posterior` handles. The first row of the forward pass
+/// is not scaled yet: there a start weight is a flank weight, at least
+/// `FLANK_FLOOR`, times an emission. With emissions in this range the product
+/// stays above the smallest single-precision number, so no alignment is lost
+/// before the row test can see it. `pipeline::align` keeps its emissions in
+/// the range through the limits on `temp`, `sub_mix` and the match logits.
+pub const EMISSION_RANGE: (f32, f32) = (1e-12, 1e16);
+
 /// Smallest row sum treated as non-zero when rescaling.
 const TINY: f32 = 1e-30;
 
@@ -122,6 +130,12 @@ pub fn posterior(
     cutoff: f32,
     row_cap: usize,
 ) -> (SparseMat, f64) {
+    debug_assert!(
+        ws.emis[..n * m]
+            .iter()
+            .all(|e| (EMISSION_RANGE.0..=EMISSION_RANGE.1).contains(e)),
+        "emission odds outside the supported range"
+    );
     let (sparse, check) = posterior_scaled(ws, n, m, model, cutoff, row_cap, GAP_TERM_BELOW);
     if check.is_consistent() {
         return (sparse, check.log_z_forward);
@@ -1210,6 +1224,29 @@ mod tests {
                 "block {block}: largest posterior error {worst}"
             );
         }
+    }
+
+    /// The smallest emissions and flank weight that the settings allow: both
+    /// alignments of a 1 x 2 pair keep their weight in the unscaled first row.
+    #[test]
+    fn smallest_supported_emissions_keep_both_alignments() {
+        let model = PairModel {
+            d1: 0.012,
+            e1: 0.397,
+            d2: 0.008,
+            e2: 0.899,
+            t_open: 1e-6,
+            t_ext: 0.995,
+            t_long: 0.0,
+            t_long_ext: 0.999,
+        };
+        let emis = [2.0 * EMISSION_RANGE.0, EMISSION_RANGE.0];
+        let mut ws = Workspace::default();
+        ws.emissions_mut(1, 2).copy_from_slice(&emis);
+        let (sparse, _) = posterior(&mut ws, 1, 2, &model, 0.0, usize::MAX);
+        let got = dense(&sparse, 1, 2);
+        assert!((got[0] - 2.0 / 3.0).abs() < 1e-4, "first {}", got[0]);
+        assert!((got[1] - 1.0 / 3.0).abs() < 1e-4, "second {}", got[1]);
     }
 
     /// An insertion of 40 residues in the first sequence: its rows are in a

@@ -18,6 +18,11 @@ use crate::tree::upgma;
 use rayon::prelude::*;
 use std::time::Instant;
 
+/// Largest absolute match logit of an embedding model. With `sub_mix` at most
+/// 4, the emission odds `exp(logit) * 2^(score * sub_mix / 2)` then stay
+/// inside `pairhmm::EMISSION_RANGE`.
+const MAX_LOGIT: f32 = 20.0;
+
 /// Align the records and return one aligned row per record, in input order.
 ///
 /// A record without residues gets a row of gaps. An error is returned when
@@ -28,6 +33,13 @@ pub fn align(
     embeddings: Option<&Embeddings>,
 ) -> Result<Vec<Vec<u8>>, String> {
     if let Some(emb) = embeddings {
+        // exp(logit) must stay inside the range that the pair model handles.
+        let bound = emb.logit_bound(params.emb_gain, params.emb_shift);
+        if bound.is_nan() || bound > MAX_LOGIT {
+            return Err(format!(
+                "embedding scores reach {bound}, above the limit of {MAX_LOGIT}: lower emb_gain or emb_shift"
+            ));
+        }
         if emb.vectors.len() != records.len() {
             return Err(format!(
                 "embeddings hold {} sequences, the input {}",
@@ -710,5 +722,20 @@ mod tests {
         assert!(rows[1].iter().all(|&c| c == b'-'));
         let only_empty = align(&[record("x", "")], &Params::default(), None).unwrap();
         assert_eq!(only_empty, vec![Vec::<u8>::new()]);
+    }
+
+    /// Settings that would push embedding scores out of the supported range
+    /// are an error, not a silent loss of precision.
+    #[test]
+    fn embedding_scores_out_of_range_are_refused() {
+        let records = vec![record("a", "MK"), record("b", "MR")];
+        let unit = vec![1.0f32, 0.0, 0.0, 1.0];
+        let embeddings = Embeddings::new(2, 12.0, 2.5, vec![unit.clone(), unit]);
+        let mut params = Params::default();
+        params.use_embedding_defaults();
+        assert!(align(&records, &params, Some(&embeddings)).is_ok());
+        params.emb_gain = 5.0;
+        let refused = align(&records, &params, Some(&embeddings));
+        assert!(refused.unwrap_err().contains("above the limit"));
     }
 }

@@ -21,6 +21,10 @@ pub struct Embeddings {
 
 const MAGIC: &[u8; 8] = b"SEMB\x01\0\0\0";
 
+/// Largest squared length accepted for a stored residue vector: one, with
+/// room for half-precision rounding. A non-finite value fails the comparison.
+const MAX_SQUARED_NORM: f32 = 1.02;
+
 impl Embeddings {
     /// Wrap residue vectors (one row-major `length x dim` matrix per sequence).
     pub fn new(dim: usize, scale: f32, null: f32, vectors: Vec<Vec<f32>>) -> Self {
@@ -106,7 +110,24 @@ impl Embeddings {
                     .collect()
             })
             .collect();
+        // Residue vectors are unit vectors, so a dot product of two of them is
+        // at most one. The pair model relies on that bound.
+        let unit = |vector: &Vec<f32>| {
+            vector
+                .chunks_exact(dim)
+                .all(|v| kernels::dot(v, v) <= MAX_SQUARED_NORM)
+        };
+        if !vectors.par_iter().all(unit) {
+            return Err(bad("a residue vector is not a unit vector"));
+        }
         Ok(Self::new(dim, scale, null, vectors))
+    }
+
+    /// Largest absolute match logit that `logits` can return for these
+    /// settings: `|shift - gain * null| + |gain * scale|` times the largest dot
+    /// product of two stored vectors.
+    pub fn logit_bound(&self, gain: f32, shift: f32) -> f32 {
+        (shift - gain * self.null).abs() + (gain * self.scale).abs() * MAX_SQUARED_NORM
     }
 
     /// Number of residues of sequence `index`.
@@ -223,6 +244,26 @@ mod tests {
                 "{value} -> {back}"
             );
         }
+    }
+
+    /// A file is read back when its vectors are unit vectors and refused when
+    /// one of them is longer or holds an infinite value.
+    #[test]
+    fn read_accepts_unit_vectors_only() {
+        let dir = std::env::temp_dir().join(format!("supalign-semb-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("pair.semb");
+        let write = |vectors: Vec<Vec<f32>>| {
+            Embeddings::new(2, 12.0, 2.5, vectors).write(&path).unwrap();
+            Embeddings::read(&path)
+        };
+        let unit = vec![vec![0.6, 0.8, 1.0, 0.0], vec![0.0, -1.0]];
+        let read = write(unit).unwrap();
+        assert_eq!((read.len_of(0), read.len_of(1)), (2, 1));
+        assert!(read.logit_bound(0.5, -1.0) < 9.0);
+        assert!(write(vec![vec![0.6, 0.8, 1.0, 0.5]]).is_err());
+        assert!(write(vec![vec![f32::INFINITY, 0.0]]).is_err());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
