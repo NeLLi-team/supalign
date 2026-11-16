@@ -66,34 +66,71 @@ PosteriorWeaveGPU ran out of memory on nine 1000-sequence families.
 The organization held 144 repositories on 2026-11-15 (`gh api
 orgs/biocode-arena/repos`): 16 assembly, 18 binning, 19 clustering, 12 gene
 calling, 18 homology search, 20 MSA, 18 phylogeny, 11 read mapping and 12
-variant calling tools. All 20 MSA repositories are listed below. The design
-lines come from each repository's README and notes and, for the strongest
-tools, from the source; the README statements of all 20 were read again on
-2026-11-16. "TC" is the mean arena total-column score in the results feed of
+variant calling tools. All 20 MSA repositories were cloned, and every source
+file under their `tool/` directories was read on 2026-11-16 (four reader
+agents, five repositories each; source sizes 219 to 2,701 lines). The design
+lines below state what the code does by default. The notes of the audit, with
+a file and line for each statement, are in `tasks/arena-audit/<repository>.md`.
+Six statements were checked again by hand against the cited lines
+(`tasks/METHODS.md`, "Source audit of the arena aligners"); all six held.
+"TC" is the mean arena total-column score in the results feed of
 nelli-bio-bench, where the survey recorded it.
 
-| Repository | Design | TC |
-| --- | --- | --- |
-| `msa-posteriorweavegpu` | Ensemble of pair-HMM and partition-function posteriors (weighted root mean square), consistency, second pass with profile emissions, GPU kernel | 0.635 |
-| `msa-posteriorweave` | Three models (global and local Gonnet 250 partition function, BLOSUM62 pair HMM), consistency, expected-accuracy progressive stage, refinement | top ten |
-| `msa-plaitmsa` | Double-affine pair HMM with BLOSUM62 odds, guide distance from posteriors, two weighted consistency rounds, flattening for small divergent families | top ten |
-| `msa-column-accord` | Posteriors from BLOSUM62, BLOSUM45 and Gonnet, sparse consistency, up to 60 refinement passes | top ten |
-| `msa-pmsa` | Five-state pair HMM (BLOSUM62 odds at temperature 0.85), two consistency rounds, zero-gap-cost progressive stage, up to 100 random split refinements | top ten |
-| `msa-fable` | ProbCons and MSAProbs style: five-state pair HMM, two consistency rounds with direct weight 4, split refinement | top ten |
-| `msa-triocons` | Averaged posteriors of BLOSUM45 and BLOSUM50 pair HMMs, consistency, partition refinement | top ten |
-| `msa-palisade` | Pair posteriors, sequence weights, consistency, progressive profile alignment | top ten |
-| `msa-chorusmsa` | Pair-HMM and partition-function posteriors at three horizons, profile re-estimation, accept-if-better refinement; slow (826 s mean) | 0.603 |
-| `msa-latticealign` | BLOSUM62 three-state posteriors, two consistency passes, tree-split refinement (215 lines) | 0.598 |
-| `msa-resichord` | ProtT5 cosine similarity as pair-HMM emission, consistency, refinement; best BAliBASE TC in its working runs (0.748 and 0.619), weights missing from the repository | 0.342 |
-| `msa-guideweave` | Python; k-mer guide tree, profile alignment with a residue-match library; very slow | 0.489 |
-| `msa-posteriorloom` | Pair-HMM posteriors plus local alignment paths, progressive profiles | 0.483 |
-| `msa-helixweave` | Pair HMM and consistency (709 lines) | 0.475 |
-| `msa-profile-stitch` | k-mer and local-alignment guide tree, affine-gap profile merging, single-sequence refinement | 0.425 |
-| `msa-sparkalign` | C; k-mer or identity guide tree, BLOSUM62 profiles, refinement | 0.400 |
-| `msa-threadalign` | UPGMA and profile alignment with MUSCLE-style consistency; valid on RV11-12 only | 0.373 |
-| `msa-cborg-ultra-high-gpu-20261114-v1` | GPU all-pairs BLOSUM62 scores for the guide tree, sparse consistency, accept-if-better refinement | 0.363 |
-| `msa-petalalign` | 3-mer guide tree, pairwise residue correspondences as bonuses in a three-state profile alignment, tree-edge refinement | not recorded |
-| `msa-profalign` | Word-based distances, profile alignment with column gap costs, partition realignment | not recorded |
+| Repository | Default design in the code | Evidence | TC |
+| --- | --- | --- | --- |
+| `msa-posteriorweavegpu` | Two global pair models, a five-state BLOSUM62 pair HMM and a three-state Gonnet 250 partition function, combined half and half by root mean square; two weighted consistency rounds, a profile re-scoring pass, two more rounds; UPGMA on `1 - MEA / min(length)`; progressive stage without gap costs; refinement off | `main.cpp:243-247`, `307-311` | 0.635 |
+| `msa-posteriorweave` | Three models combined by weighted root mean square: Gonnet 250 global partition function (0.40), five-state BLOSUM62 pair HMM (0.40), local partition function (0.20); two consistency rounds weighted by expected accuracy; progressive stage without gap costs; refinement that accepts only improvements | `msa.cpp:242-244`, `623` | top ten |
+| `msa-plaitmsa` | One five-state BLOSUM62 pair HMM; posteriors raised to a power between 0.6 and 1 for small divergent families; two consistency rounds; profile alignment with an open-only gap cost and free end gaps; refinement off | `main.cpp:1363-1373` | top ten |
+| `msa-column-accord` | Three pair HMMs (BLOSUM62, BLOSUM45, Gonnet) averaged with equal weight; two consistency rounds over up to 32 third sequences, then posteriors raised to the power 0.75; 60 split refinements, each accepted without a test | `align.cpp:69`, `562`, `876` | top ten |
+| `msa-pmsa` | Five-state pair HMM with BLOSUM62 odds at temperature 0.85; two consistency rounds; progressive stage without gap costs; 100 random split refinements, each accepted without a test | `msa.cpp:123`, `626`, `640` | top ten |
+| `msa-fable` | One five-state pair HMM (the partition-function model in the code is off); two consistency rounds with direct weight 4 and at most 40 third sequences; merge score weighted by similarity cubed; refinement accepted without a test | `msa.cpp:75`, `414`, `948` | top ten |
+| `msa-triocons` | Two averaged pair models (BLOSUM45, BLOSUM50) with two gap components; two plus one consistency rounds; posteriors rescaled for the assembly only; each sequence realigned to the profile of the others; wall-clock cut-offs at 450 s and 2,400 s | `aligner.cpp:396-419`, `452`, `472` | top ten |
+| `msa-palisade` | One pair HMM; consistency with ClustalW-style tree weights; profile alignment with a linear gap cost that also charges end gaps; refinement accepted without a test | `:61-62`, `484-486`, `588` | top ten |
+| `msa-chorusmsa` | Five-state pair HMM at three divergence settings, fused with a partition function; pairs below similarity 0.62 are scored again against profiles; two sparse consistency rounds (one above 65 sequences); refinement that accepts only improvements | `posterior.hpp:556-613`, `consistency.hpp:249-285` | 0.603 |
+| `msa-latticealign` | One three-state pair HMM; a second model only when lengths differ by more than 150; two consistency rounds with direct weight 2 and the 12 best third sequences above 24 sequences; two refinement passes accepted without a test | note | 0.598 |
+| `msa-resichord` | Five-state pair HMM in log space. The ProtT5 mode needs `models/weights.f16`, which the repository lacks, so this source runs its BLOSUM62 fallback | `pipeline.sh:9` | 0.342 |
+| `msa-guideweave` | Python; no posteriors: pairwise Viterbi alignments give a bonus of at most 0.8 to linked residues in a profile alignment; one refinement pass; the thread argument is ignored | `msalign.py:51`, `500`, `509` | 0.489 |
+| `msa-posteriorloom` | Three-state pair HMM with fixed transitions; Smith-Waterman pairs get a posterior of at least 0.55; one consistency round with direct weight 3; refinement gated by the objective | note | 0.483 |
+| `msa-helixweave` | Viterbi alignment plus a three-state posterior over the overlap, combined by votes into a library (up to 46 sequences); above 42 sequences, sequences are added one by one | note | 0.475 |
+| `msa-profile-stitch` | No probabilistic model: integer profile alignment on a k-mer and Smith-Waterman tree; the consistency code is never switched on | `main.cpp:68`, `72-92` | 0.425 |
+| `msa-sparkalign` | C; no posteriors: a library of hard global and local alignments up to 32 sequences, Henikoff weights, position-specific gap opening, refinement that accepts only improvements | `engine.c:38-58` | 0.400 |
+| `msa-threadalign` | Profile alignment; its "consistency" counts how often two residues share a column of earlier alignments; three rebuild rounds and three refinement rounds accepted without a test | `msa.cpp:621-629` | 0.373 |
+| `msa-cborg-ultra-high-gpu-20261114-v1` | No pair HMM by default: three Viterbi gap settings summed into a transitive library; guide-tree distances from full dynamic programming on the GPU | `main.cpp:132`, `210-212` | 0.363 |
+| `msa-petalalign` | No posteriors: hard pairwise alignments give bonuses, with a bonus for triangles; 3-mer UPGMA tree; three refinement rounds that accept only improvements | note | not recorded |
+| `msa-profalign` | BLOSUM62 profile alignment on a k-mer UPGMA tree; sum-of-pairs refinement; consistency off by default | note | not recorded |
+
+"note" in the evidence column means that the lines are listed in the audit
+note of that repository.
+
+What the source shows beyond the READMEs:
+
+- **Posterior ensembles are the mark of the strongest tools.** Five tools
+  combine two or more pair models by default (PosteriorWeaveGPU,
+  PosteriorWeave, Column Accord, ChorusMSA, TrioCons), and four of them use a
+  second substitution matrix (Gonnet 250, BLOSUM45 or BLOSUM50). LatticeAlign
+  adds a second model only when the two lengths differ by more than 150.
+  Seven more run one posterior model. Seven have no posterior model; the five
+  of them with a recorded TC score 0.363 to 0.489.
+- **Refinement is rarely tested.** Eight tools replace the alignment after
+  each refinement step without comparing scores (Fable, Palisade, Column
+  Accord, pmsa, LatticeAlign, ThreadAlign, GuideWeave, ResiChord).
+- **Three substitution tables are wrong.** SparkAlign's BLOSUM62 differs from
+  the standard matrix in 5 cells (for example Y-Y is -1 and Y-W is 7),
+  ThreadAlign's in 13 residue pairs and Profile-Stitch's in 71 of 400 cells.
+- **Three READMEs say that the source was not retained**, but the source is
+  in the repository (Palisade, HelixWeave, ThreadAlign). PlaitMSA's header
+  comments describe several models and a refinement that are off.
+- **No repository holds an ablation in code.** The effect sizes quoted for a
+  second model, for flattening and for end-gap states come from the authors'
+  notes, measured on a few families.
+
+supalign tested three of these techniques on its dev split (`doc/design.md`,
+"What was tried and dropped"). A second pair model on the Gonnet 250 matrix raised the
+accuracy without a language model and is now the default. A second BLOSUM62
+model at another temperature and posteriors raised to a power gave no gain.
+Not tested here: a partition-function model, a local-alignment model, profile
+re-estimation of divergent pairs, and realigning each sequence to the profile
+of the others.
 
 nelli-bio-bench holds 25 MSA submissions (`submissions/msa/`); these are the
 25 AI-written aligners of this survey. The 20 repositories publish 20 of

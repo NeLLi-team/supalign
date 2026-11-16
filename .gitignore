@@ -56,6 +56,9 @@ memory.md
 tasks/*
 !tasks/METHODS.md
 !tasks/methods-*.md
+!tasks/arena-audit/
+!tasks/arena-style-recipe.md
+!tasks/code-overlap-methods.md
 doc/results/
 # cache of the wiki build
 /.cache/
