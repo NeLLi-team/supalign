@@ -4,6 +4,7 @@ Sequences longer than the model window are embedded in overlapping tiles and
 blended with weights that fall off towards the tile edges.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,7 +15,8 @@ from transformers import AutoTokenizer, EsmModel
 ESM2_650M = Path(
     "/home/fschulz/dev/nelli-bio-bench/data/models/aries/esm2-650M-08e4846e"
 )
-STANDARD = frozenset("ACDEFGHIKLMNPQRSTVWYXBZUO")
+# Every other letter is read as X, as in the Rust encoder.
+STANDARD = frozenset("ACDEFGHIKLMNPQRSTVWYX")
 WINDOW = 1022
 STRIDE = 700
 
@@ -83,10 +85,20 @@ class ResidueEncoder:
         keep = {name for name, p in self.model.named_parameters() if p.requires_grad}
         return {k: v for k, v in self.model.state_dict().items() if k in keep}
 
-    def hidden_states(self, sequences: list[str]) -> list[torch.Tensor]:
-        """Return one tensor of shape (layers, length, width) per sequence.
+    def hidden_states(
+        self,
+        sequences: list[str],
+        reduce: Callable[[torch.Tensor], torch.Tensor] | None = None,
+    ) -> list[torch.Tensor]:
+        """Return the hidden states of every sequence.
 
-        Tensors live on the model device. Letters outside the model alphabet
+        Without ``reduce``, each tensor has shape (layers, length, width).
+        With ``reduce``, each tile's states go through it first (for example
+        the layer mix of the head, giving (length, width)), and overlapping
+        tiles are blended afterwards. The Rust encoder uses this order, so
+        long sequences get the same vectors in both implementations.
+
+        Tensors live on the model device. Letters outside the 20 amino acids
         are read as X. Gradients flow only into low-rank updates, when present.
         """
         cleaned = [
@@ -96,6 +108,8 @@ class ResidueEncoder:
             tile for index, seq in enumerate(cleaned) for tile in make_tiles(index, seq)
         ]
         states = self._embed_tiles([tile.residues for tile in tiles])
+        if reduce is not None:
+            states = [reduce(state) for state in states]
         outputs = []
         for index, seq in enumerate(cleaned):
             own = [
@@ -128,18 +142,21 @@ def make_tiles(seq_index: int, residues: str) -> list[Tile]:
 
 
 def blend_tiles(tiles: list[tuple[Tile, torch.Tensor]], length: int) -> torch.Tensor:
-    """Average overlapping tiles with weights that grow away from tile edges."""
+    """Average overlapping tiles with weights that grow away from tile edges.
+
+    The residue axis is the second to last one, so both (layers, length,
+    width) and (length, width) tensors work.
+    """
     if len(tiles) == 1:
         return tiles[0][1]
     first = tiles[0][1]
-    total = torch.zeros((first.shape[0], length, first.shape[2]), device=first.device)
+    shape = (*first.shape[:-2], length, first.shape[-1])
+    total = torch.zeros(shape, device=first.device)
     weight_sum = torch.zeros(length, device=first.device)
     for tile, state in tiles:
-        size = state.shape[1]
+        size = state.shape[-2]
         position = torch.arange(size, device=first.device, dtype=torch.float32)
         weight = torch.minimum(position + 1, size - position).clamp(max=WINDOW - STRIDE)
-        total[:, tile.start : tile.start + size] += (
-            state.float() * weight[None, :, None]
-        )
+        total[..., tile.start : tile.start + size, :] += state.float() * weight[:, None]
         weight_sum[tile.start : tile.start + size] += weight
-    return (total / weight_sum[None, :, None]).half()
+    return (total / weight_sum[:, None]).to(first.dtype)

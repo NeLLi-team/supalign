@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Timed evaluation of supalign and reference aligners on the 940-family cohort
+# (BAliBASE 218, HOMSTRAD 571, QuanTest2 151). One family at a time, 8 threads,
+# cores 8-15, inputs and outputs on a RAM disk. Restartable: a tool whose
+# score table exists is skipped; pass FORCE=1 to rerun everything.
+#
+# Usage: results/2026-11-15_cohort-evaluation/runall [STAGE...]
+#   stages: classical fast baselines student teacher-cpu teacher-gpu  (default: all)
+#
+# Needs: the release binary (cargo build --release in supalign/), the packed
+# models in data/models/, the cohort (bench/evalmsa.py prepare), a free GPU 0
+# for the teacher-gpu stage.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ENV_BIN="$ROOT/.pixi/envs/default/bin"
+ML_PY="$ROOT/.pixi/envs/ml/bin/python"
+TIMING_DIR="${TIMING_DIR:-/dev/shm/supalign-timing}"
+GPU="${GPU:-GPU-c2b26c86-ed5d-6065-7705-5dca3ef17ea6}"
+HEAD="$ROOT/data/train/models/head-v2-drop"
+# A Unix socket path is limited to 107 bytes, so it lives in the runtime directory.
+SOCKET="${XDG_RUNTIME_DIR:-/tmp}/supalign-embed.sock"
+BIN="$TIMING_DIR/bin/supalign"
+export TIMING_DIR
+
+mkdir -p "$TIMING_DIR/bin" "$TIMING_DIR/models" "$TIMING_DIR/runs" "$ROOT/work/logs"
+[[ -d "$TIMING_DIR/paper940" ]] || cp -r "$ROOT/data/bench/paper940" "$TIMING_DIR/"
+# Copy the binary only when it changed: a running copy cannot be overwritten.
+cmp -s "$ROOT/supalign/target/release/supalign" "$BIN" || cp "$ROOT/supalign/target/release/supalign" "$BIN"
+for model in student-esm35.sesp student-esm35.sesp.params teacher-esm650.sesp; do
+    [[ -f "$TIMING_DIR/models/$model" ]] || cp "$ROOT/data/models/$model" "$TIMING_DIR/models/"
+done
+{
+    date -u +"run started %Y-%m-%dT%H:%M:%SZ"
+    git -C "$ROOT" rev-parse HEAD
+    "$BIN" --help | head -1
+    "$ENV_BIN/mafft" --version 2>&1 | head -1
+    "$ENV_BIN/famsa" 2>&1 | grep -i -m1 version || true
+    "$ENV_BIN/kalign" --version 2>&1 | head -1
+    "$ENV_BIN/clustalo" --version
+} > "$ROOT/results/2026-11-15_cohort-evaluation/provenance.txt"
+
+timed() {  # LABEL COMMAND [DATASETS]
+    local label="$1"
+    if [[ -z "${FORCE:-}" && -s "$ROOT/work/runs/$label/scores-all.tsv" ]]; then
+        echo "skip $label (scores exist)"
+        return
+    fi
+    "$ROOT/bench/timed_run.sh" "$@" > "$ROOT/work/logs/$label.log" 2>&1
+    echo "done $label"
+}
+
+stage_classical() {
+    timed final-classical "$BIN {in} {out} --threads {threads}"
+}
+
+stage_fast() {
+    timed final-fast "$BIN {in} {out} --threads {threads} --fast"
+}
+
+stage_baselines() {
+    timed base-kalign "$ENV_BIN/kalign -i {in} -o {out} --format fasta -n {threads}"
+    # FAMSA spins when its worker count equals the core mask; 7 workers, as
+    # in the nelli-bio-bench wrapper.
+    timed base-famsa "$ENV_BIN/famsa -t 7 {in} {out}"
+    PATH="$ENV_BIN:$PATH" timed base-mafft "mafft --auto --thread {threads} {in} > {out}"
+    timed base-clustalo "$ENV_BIN/clustalo -i {in} -o {out} --outfmt=fa --threads={threads} --force"
+}
+
+stage_student() {
+    timed final-student "$BIN {in} {out} --threads {threads} --model $TIMING_DIR/models/student-esm35.sesp"
+}
+
+stage_teacher_cpu() {
+    # The teacher on CPU costs about 2 ms per residue at 8 threads; QuanTest2
+    # (150,000 residues per family) is left to the GPU stage.
+    timed final-teacher-cpu "$BIN {in} {out} --threads {threads} --model $TIMING_DIR/models/teacher-esm650.sesp" BAliBASE,HOMSTRAD
+}
+
+stage_teacher_gpu() {
+    # The embedding server keeps the teacher on the GPU; each family costs one
+    # request plus the alignment. The server shares the 8 timed cores.
+    CUDA_VISIBLE_DEVICES="$GPU" CONDA_PREFIX="$ROOT/.pixi/envs/ml" taskset -c "${CORES:-8-15}" \
+        "$ML_PY" "$ROOT/ml/embed_server.py" --head "$HEAD" --socket "$SOCKET" \
+        > "$ROOT/work/logs/embed-server.log" 2>&1 &
+    local server=$!
+    until [[ -S "$SOCKET" ]]; do
+        kill -0 "$server" 2>/dev/null || { echo "embedding server failed; see work/logs/embed-server.log" >&2; return 1; }
+        sleep 1
+    done
+    timed final-teacher-gpu "$ENV_BIN/python $ROOT/ml/embed_client.py $SOCKET {in} {out}.semb && $BIN {in} {out} --threads {threads} --emb {out}.semb && rm {out}.semb"
+    "$ENV_BIN/python" "$ROOT/ml/embed_client.py" "$SOCKET" quit
+    wait
+}
+
+stages=("$@")
+[[ ${#stages[@]} -gt 0 ]] || stages=(classical fast baselines student teacher-cpu teacher-gpu)
+for stage in "${stages[@]}"; do
+    "stage_${stage//-/_}"
+done

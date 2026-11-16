@@ -2,11 +2,13 @@
 name = "supalign"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.82"
 description = "Protein multiple sequence alignment by posterior consistency over learned residue similarity"
 license = "BSD-3-Clause"
 
 [dependencies]
 rayon = "1.10"
+memmap2 = "0.9"
 
 [profile.release]
 opt-level = 3

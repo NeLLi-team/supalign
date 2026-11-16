@@ -11,6 +11,8 @@ pub struct Params {
     pub e2: f32,
     pub t_open: f32,
     pub t_ext: f32,
+    pub t_long: f32,
+    pub t_long_ext: f32,
     /// Posterior entries below this value are dropped.
     pub cutoff: f32,
     /// At most this many posterior entries are kept per residue and pair.
@@ -21,21 +23,32 @@ pub struct Params {
     pub direct: f32,
     /// Factors below this value are skipped in consistency products.
     pub factor_cutoff: f32,
+    /// Largest number of third sequences per pair in consistency (0 = all).
+    pub witness_cap: usize,
     /// Floor of the tree-based sequence weights; a negative value turns weights off.
     pub weight_floor: f32,
     /// Guide-tree distance: 0 = 1 - mass / min length, 1 = 1 - sum(P^2) / sum(P).
     pub dist_kind: usize,
+    /// Refinement passes over all tree edges after the progressive stage.
+    pub refine: usize,
     /// Minimum column support for a match in the progressive stage.
     pub min_support: f32,
     /// Largest input that is aligned with all pairs; larger inputs use a core
     /// of this many sequences and add the rest.
     pub core_max: usize,
-    /// Core selection: 0 = evenly spaced in input order, 1 = farthest-first.
+    /// Core selection: 0 = evenly spaced in input order, 1 = farthest-first,
+    /// 2 = farthest-first with embeddings and evenly spaced without.
     pub core_pick: usize,
     /// Number of nearest core sequences an added sequence is aligned with.
     pub add_hubs: usize,
     /// Coverage-weighted consistency (see `consistency::Relax::abstain`).
     pub abstain: bool,
+    /// Vote share of a third sequence that lacks the region (see
+    /// `consistency::Relax::absent_vote`), for inputs aligned as a whole.
+    pub absent_vote: f32,
+    /// The same for the core of a large input, whose sequences are chosen to
+    /// be far apart and often lack regions.
+    pub core_absent_vote: f32,
     /// Multiplier of the embedding match logit.
     pub emb_gain: f32,
     /// Constant added to the embedding match logit.
@@ -56,18 +69,24 @@ impl Default for Params {
             e2: 0.899,
             t_open: 0.2,
             t_ext: 0.995,
+            t_long: 0.0,
+            t_long_ext: 0.999,
             cutoff: 0.01,
             row_cap: 10,
             rounds: 2,
             direct: 2.0,
-            factor_cutoff: 0.0,
+            factor_cutoff: 0.03,
+            witness_cap: 64,
             weight_floor: 0.02,
-            dist_kind: 0,
+            dist_kind: 1,
+            refine: 0,
             min_support: 0.0,
-            core_max: 160,
-            core_pick: 0,
-            add_hubs: 12,
+            core_max: 64,
+            core_pick: 2,
+            add_hubs: 24,
             abstain: true,
+            absent_vote: 1.0,
+            core_absent_vote: 0.0,
             emb_gain: 1.0,
             emb_shift: 0.0,
             sub_mix: 0.0,
@@ -77,6 +96,84 @@ impl Default for Params {
 }
 
 impl Params {
+    /// Switch the pair-model settings to the values fitted for learned residue
+    /// embeddings (fit on held-out CATH pairs with the teacher embeddings; a
+    /// model file can override them with its own `.params` file).
+    pub fn use_embedding_defaults(&mut self) {
+        self.emb_gain = 0.33327;
+        self.emb_shift = -0.83949;
+        self.d1 = 0.060135;
+        self.e1 = 0.63823;
+        self.d2 = 0.0075779;
+        self.e2 = 0.995;
+        self.sub_mix = 0.51004;
+    }
+
+    /// Trade accuracy on families of more than 24 sequences for speed: a
+    /// smaller core and fewer core sequences per added sequence.
+    pub fn use_fast_preset(&mut self) {
+        self.core_max = 24;
+        self.add_hubs = 6;
+    }
+
+    /// Check that the settings are usable; call after all overrides.
+    pub fn validate(&self) -> Result<(), String> {
+        let probability = |name: &str, value: f32| {
+            if value > 0.0 && value < 1.0 {
+                Ok(())
+            } else {
+                Err(format!("{name} must be between 0 and 1, got {value}"))
+            }
+        };
+        probability("d1", self.d1)?;
+        probability("d2", self.d2)?;
+        probability("e1", self.e1)?;
+        probability("e2", self.e2)?;
+        if 2.0 * (self.d1 + self.d2) >= 1.0 {
+            return Err("2 * (d1 + d2) must be below 1".to_string());
+        }
+        if !(self.t_open > 0.0 && self.t_open <= 1.0) {
+            return Err(format!("t_open must be in (0, 1], got {}", self.t_open));
+        }
+        for (name, value) in [("t_ext", self.t_ext), ("t_long_ext", self.t_long_ext)] {
+            if !(value > 0.0 && value <= 1.0) {
+                return Err(format!("{name} must be in (0, 1], got {value}"));
+            }
+        }
+        if !(0.0..=1.0).contains(&self.t_long) {
+            return Err(format!("t_long must be in [0, 1], got {}", self.t_long));
+        }
+        if self.temp <= 0.0 || self.sub_mix < 0.0 {
+            return Err("temp must be positive and sub_mix must not be negative".to_string());
+        }
+        if !(self.cutoff > 0.0 && self.cutoff < 1.0) {
+            return Err(format!("cutoff must be between 0 and 1, got {}", self.cutoff));
+        }
+        if self.core_max < 2 || self.add_hubs < 1 || self.row_cap < 1 {
+            return Err("core_max must be at least 2; add_hubs and row_cap at least 1".to_string());
+        }
+        for value in [self.absent_vote, self.core_absent_vote] {
+            if !(0.0..=1.0).contains(&value) {
+                return Err(format!("absent votes must be in [0, 1], got {value}"));
+            }
+        }
+        if self.core_pick > 2 || self.dist_kind > 1 {
+            return Err("core_pick must be 0, 1 or 2 and dist_kind 0 or 1".to_string());
+        }
+        Ok(())
+    }
+
+    /// Apply a settings file: one `name=value` per line; `#` starts a comment.
+    pub fn apply_file(&mut self, text: &str) -> Result<(), String> {
+        for line in text.lines() {
+            let line = line.split('#').next().unwrap_or("").trim();
+            if !line.is_empty() {
+                self.set(line)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Apply one `name=value` override.
     pub fn set(&mut self, assignment: &str) -> Result<(), String> {
         let (name, value) = assignment
@@ -84,6 +181,9 @@ impl Params {
             .ok_or_else(|| format!("expected name=value, got {assignment:?}"))?;
         let number: f64 =
             value.parse().map_err(|_| format!("{name}: {value:?} is not a number"))?;
+        if !number.is_finite() {
+            return Err(format!("{name}: {value:?} is not a finite number"));
+        }
         match name {
             "temp" => self.temp = number as f32,
             "d1" => self.d1 = number as f32,
@@ -92,18 +192,24 @@ impl Params {
             "e2" => self.e2 = number as f32,
             "t_open" => self.t_open = number as f32,
             "t_ext" => self.t_ext = number as f32,
+            "t_long" => self.t_long = number as f32,
+            "t_long_ext" => self.t_long_ext = number as f32,
             "cutoff" => self.cutoff = number as f32,
             "row_cap" => self.row_cap = number as usize,
             "rounds" => self.rounds = number as usize,
             "direct" => self.direct = number as f32,
             "factor_cutoff" => self.factor_cutoff = number as f32,
+            "witness_cap" => self.witness_cap = number as usize,
             "weight_floor" => self.weight_floor = number as f32,
             "dist_kind" => self.dist_kind = number as usize,
+            "refine" => self.refine = number as usize,
             "min_support" => self.min_support = number as f32,
             "core_max" => self.core_max = number as usize,
             "core_pick" => self.core_pick = number as usize,
             "add_hubs" => self.add_hubs = number as usize,
             "abstain" => self.abstain = number != 0.0,
+            "absent_vote" => self.absent_vote = number as f32,
+            "core_absent_vote" => self.core_absent_vote = number as f32,
             "emb_gain" => self.emb_gain = number as f32,
             "emb_shift" => self.emb_shift = number as f32,
             "sub_mix" => self.sub_mix = number as f32,
@@ -111,5 +217,26 @@ impl Params {
             _ => return Err(format!("unknown setting {name:?}")),
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_and_presets_are_valid_and_bad_settings_are_rejected() {
+        let mut params = Params::default();
+        assert!(params.validate().is_ok());
+        params.use_embedding_defaults();
+        params.use_fast_preset();
+        assert!(params.validate().is_ok());
+        assert!(params.set("core_max=nan").is_err());
+        assert!(params.set("unknown=1").is_err());
+        params.set("core_max=0").unwrap();
+        assert!(params.validate().is_err());
+        let mut params = Params::default();
+        params.apply_file("# comment\nd1=0.6\n").unwrap();
+        assert!(params.validate().is_err());
     }
 }

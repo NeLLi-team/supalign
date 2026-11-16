@@ -37,7 +37,8 @@ def main() -> int:
     """Embed every selected family and write one file each."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--head", type=Path, required=True)
+    parser.add_argument("--head", type=Path, help="teacher head directory")
+    parser.add_argument("--student", type=Path, help="student directory, instead")
     parser.add_argument("--cohort", type=Path, required=True)
     parser.add_argument("--datasets", default="BAliBASE,HOMSTRAD")
     parser.add_argument("--out", type=Path, required=True)
@@ -45,8 +46,15 @@ def main() -> int:
     manifest = json.loads((args.cohort / "manifest.json").read_text(encoding="utf-8"))
     wanted = set(args.datasets.split(","))
     families = [row for row in manifest["families"] if row["dataset"] in wanted]
-    encoder = ResidueEncoder()
-    head = Head.load(args.head)
+    if args.student:
+        from student import load_student  # noqa: PLC0415  # needed only for students
+
+        student = load_student(args.student)
+        scale, null = student.scale().item(), student.null.item()
+    else:
+        encoder = ResidueEncoder()
+        head = Head.load(args.head)
+        scale, null = head.scale().item(), head.null.item()
     args.out.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     n_residues = 0
@@ -56,8 +64,11 @@ def main() -> int:
             continue
         fasta = args.cohort / "inputs" / row["key"] / row["family"] / "in.fasta"
         sequences = read_sequences(fasta)
-        vectors = embed_family(encoder, head, sequences)
-        write_family(target, vectors, head.scale().item(), head.null.item())
+        if args.student:
+            vectors = student.embed_sequences(sequences)
+        else:
+            vectors = embed_family(encoder, head, sequences)
+        write_family(target, vectors, scale, null)
         n_residues += sum(len(seq) for seq in sequences)
     logger.info(
         "%d families, %d residues, %.1f s",
@@ -93,9 +104,11 @@ def embed_family(
     for index in [*order, None]:
         size = len(sequences[index]) if index is not None else 0
         if batch and (index is None or budget + size > RESIDUE_BUDGET):
-            states = encoder.hidden_states([sequences[i] for i in batch])
+            states = encoder.hidden_states(
+                [sequences[i] for i in batch], reduce=head.mix_layers
+            )
             for i, state in zip(batch, states, strict=True):
-                vectors[i] = head(state).cpu().numpy().astype("<f2")
+                vectors[i] = head.project(state).cpu().numpy().astype("<f2")
             batch, budget = [], 0
         if index is not None:
             batch.append(index)

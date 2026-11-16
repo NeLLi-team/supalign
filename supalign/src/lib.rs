@@ -2,7 +2,10 @@
 
 pub mod consistency;
 pub mod embed;
+pub mod encoder;
 pub mod fasta;
+pub mod kernels;
+pub mod pairbench;
 pub mod pairhmm;
 pub mod params;
 pub mod pipeline;

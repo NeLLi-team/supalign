@@ -45,16 +45,23 @@ class Head(nn.Module):
         self.log_scale = nn.Parameter(torch.tensor(math.log(10.0)))
         self.null = nn.Parameter(torch.tensor(0.0))
 
-    def forward(self, states: torch.Tensor) -> torch.Tensor:
-        """Map hidden states (layers, length, width) to unit vectors (length, dim)."""
+    def mix_layers(self, states: torch.Tensor) -> torch.Tensor:
+        """Mix hidden states (layers, length, width) into (length, width)."""
         states = functional.layer_norm(states.float(), states.shape[-1:])
-        mixed = torch.einsum("l,lnw->nw", torch.softmax(self.mix, 0), states)
+        return torch.einsum("l,lnw->nw", torch.softmax(self.mix, 0), states)
+
+    def project(self, mixed: torch.Tensor) -> torch.Tensor:
+        """Map mixed states (length, width) to unit vectors (length, dim)."""
         norm, first, activation, last = self.net
-        hidden = functional.dropout(norm(mixed), self.dropout, self.training)
+        hidden = functional.dropout(norm(mixed.float()), self.dropout, self.training)
         hidden = functional.dropout(
             activation(first(hidden)), self.dropout, self.training
         )
         return functional.normalize(last(hidden), dim=-1)
+
+    def forward(self, states: torch.Tensor) -> torch.Tensor:
+        """Map hidden states (layers, length, width) to unit vectors (length, dim)."""
+        return self.project(self.mix_layers(states))
 
     def scale(self) -> torch.Tensor:
         """Multiplier that turns a cosine into a logit."""

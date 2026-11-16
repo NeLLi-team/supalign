@@ -55,3 +55,4 @@ memory.md
 .memd/
 tasks/*
 !tasks/METHODS.md
+doc/results/

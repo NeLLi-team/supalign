@@ -1,0 +1,31 @@
+site_name: supabiocode
+site_description: supalign, a protein multiple sequence aligner with learned residue scores
+docs_dir: doc
+site_dir: work/site
+theme:
+  name: material
+  palette:
+    scheme: default
+  features:
+    - navigation.sections
+    - content.code.copy
+nav:
+  - Overview: index.md
+  - Results:
+      - Cohort evaluation (executed notebook): results/evaluation.ipynb
+  - Explanation:
+      - How supalign works: design.md
+      - Survey of prior tools: survey.md
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false
+      include_source: true
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+extra_css:
+  - stylesheets/extra.css

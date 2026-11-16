@@ -59,6 +59,70 @@ fn build(
     merge(&a, &b, table, weights, settings)
 }
 
+/// Iterative refinement: split the alignment at every tree edge, realign the
+/// two parts against each other, and repeat for `passes` rounds.
+///
+/// A realignment keeps the alignment inside each part and re-pairs their
+/// columns by the same dynamic programme as the progressive stage. The old
+/// pairing is one of the candidates, so the summed posterior support of the
+/// alignment never decreases.
+pub fn refine(
+    mut group: Group,
+    tree: &Tree,
+    table: &PairTable,
+    weights: &[f32],
+    settings: MergeSettings,
+    passes: usize,
+) -> Group {
+    let n = tree.n;
+    if n < 3 {
+        return group;
+    }
+    // Leaves below every internal node.
+    let mut leaves: Vec<Vec<usize>> = (0..n).map(|leaf| vec![leaf]).collect();
+    for &(left, right, _) in &tree.merges {
+        let mut below = leaves[left].clone();
+        below.extend_from_slice(&leaves[right]);
+        leaves.push(below);
+    }
+    for _ in 0..passes {
+        // Every edge except the two at the root, which give the same split twice.
+        for below in &leaves[..leaves.len() - 1] {
+            let mut inside = vec![false; n];
+            below.iter().for_each(|&leaf| inside[leaf] = true);
+            let part_a = restrict(&group, |seq| inside[seq]);
+            let part_b = restrict(&group, |seq| !inside[seq]);
+            if part_a.members.is_empty() || part_b.members.is_empty() {
+                continue;
+            }
+            group = merge(&part_a, &part_b, table, weights, settings);
+        }
+    }
+    group
+}
+
+/// The alignment of the members selected by `keep`, without the columns that
+/// become empty.
+fn restrict(group: &Group, keep: impl Fn(usize) -> bool) -> Group {
+    let mut used = vec![false; group.ncols];
+    let mut members = Vec::new();
+    for (seq, cols) in group.members.iter().zip(&group.cols) {
+        if keep(*seq) {
+            members.push(*seq);
+            cols.iter().for_each(|&c| used[c as usize] = true);
+        }
+    }
+    let (index, ncols) = dense_index(&used);
+    let cols = group
+        .members
+        .iter()
+        .zip(&group.cols)
+        .filter(|(seq, _)| keep(**seq))
+        .map(|(_, cols)| cols.iter().map(|&c| index[c as usize]).collect())
+        .collect();
+    Group { members, cols, ncols }
+}
+
 /// Merge two groups into one alignment.
 ///
 /// Only columns with posterior support in the other group enter the dynamic
@@ -181,8 +245,8 @@ fn trace_steps(trace: &[u8], la: usize, lb: usize) -> Vec<(bool, bool)> {
             }
         }
     }
-    steps.extend(std::iter::repeat((true, false)).take(i));
-    steps.extend(std::iter::repeat((false, true)).take(j));
+    steps.extend(std::iter::repeat_n((true, false), i));
+    steps.extend(std::iter::repeat_n((false, true), j));
     steps.reverse();
     steps
 }
@@ -303,5 +367,18 @@ mod tests {
         assert_eq!(column_of(&rows[0], b'B'), column_of(&rows[1], b'Y'));
         assert_eq!(column_of(&rows[0], b'C'), column_of(&rows[1], b'Z'));
         assert_ne!(column_of(&rows[0], b'A'), column_of(&rows[1], b'W'));
+    }
+
+    #[test]
+    fn restrict_drops_empty_columns_and_keeps_order() {
+        let group = Group {
+            members: vec![0, 1, 2],
+            cols: vec![vec![0, 2, 5], vec![1, 2, 3], vec![4, 5, 6]],
+            ncols: 7,
+        };
+        let part = restrict(&group, |seq| seq != 1);
+        assert_eq!(part.members, vec![0, 2]);
+        assert_eq!(part.cols, vec![vec![0, 1, 3], vec![2, 3, 4]]);
+        assert_eq!(part.ncols, 5);
     }
 }

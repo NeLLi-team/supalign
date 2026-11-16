@@ -1,5 +1,6 @@
 //! Residue embeddings from a learned encoder, and emission odds from them.
 
+use crate::kernels;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -20,6 +21,35 @@ pub struct Embeddings {
 const MAGIC: &[u8; 8] = b"SEMB\x01\0\0\0";
 
 impl Embeddings {
+    /// Wrap residue vectors (one row-major `length x dim` matrix per sequence).
+    pub fn new(dim: usize, scale: f32, null: f32, vectors: Vec<Vec<f32>>) -> Self {
+        let transposed: Vec<Vec<f32>> = vectors.iter().map(|v| transpose(v, dim)).collect();
+        Self { dim, scale, null, vectors, transposed }
+    }
+
+    /// The embeddings of the sequences `indices`, in that order.
+    pub fn subset(&self, indices: &[usize]) -> Self {
+        let vectors = indices.iter().map(|&i| self.vectors[i].clone()).collect();
+        Self::new(self.dim, self.scale, self.null, vectors)
+    }
+
+    /// Write the vectors in the format that `read` accepts (float16 values).
+    pub fn write(&self, path: &Path) -> io::Result<()> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&(self.vectors.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(self.dim as u32).to_le_bytes());
+        bytes.extend_from_slice(&self.scale.to_le_bytes());
+        bytes.extend_from_slice(&self.null.to_le_bytes());
+        for vector in &self.vectors {
+            bytes.extend_from_slice(&((vector.len() / self.dim) as u32).to_le_bytes());
+            for &value in vector {
+                bytes.extend_from_slice(&f32_to_half(value).to_le_bytes());
+            }
+        }
+        fs::write(path, bytes)
+    }
+
     /// Read a file written by `ml/export_emb.py`.
     pub fn read(path: &Path) -> io::Result<Self> {
         let bytes = fs::read(path)?;
@@ -33,6 +63,9 @@ impl Embeddings {
         let f32_at = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
         let (n_seq, dim) = (u32_at(8) as usize, u32_at(12) as usize);
         let (scale, null) = (f32_at(16), f32_at(20));
+        if dim == 0 || !scale.is_finite() || !null.is_finite() {
+            return Err(bad("invalid dimension or scale in the header"));
+        }
         let mut at = 24;
         let mut vectors: Vec<Vec<f32>> = Vec::with_capacity(n_seq);
         for _ in 0..n_seq {
@@ -41,10 +74,11 @@ impl Embeddings {
             }
             let len = u32_at(at) as usize;
             at += 4;
-            let end = at + len * dim * 2;
-            if end > bytes.len() {
-                return Err(bad("truncated"));
-            }
+            let end = len
+                .checked_mul(dim * 2)
+                .and_then(|size| size.checked_add(at))
+                .filter(|&end| end <= bytes.len())
+                .ok_or_else(|| bad("truncated"))?;
             vectors.push(
                 bytes[at..end]
                     .chunks_exact(2)
@@ -53,8 +87,10 @@ impl Embeddings {
             );
             at = end;
         }
-        let transposed: Vec<Vec<f32>> = vectors.iter().map(|v| transpose(v, dim)).collect();
-        Ok(Self { dim, scale, null, vectors, transposed })
+        if at != bytes.len() {
+            return Err(bad("extra bytes after the last sequence"));
+        }
+        Ok(Self::new(dim, scale, null, vectors))
     }
 
     /// Number of residues of sequence `index`.
@@ -72,12 +108,19 @@ impl Embeddings {
         let offset = shift - gain * self.null;
         for (row, a) in out.chunks_exact_mut(len_y).zip(vx.chunks_exact(dim)) {
             row.iter_mut().for_each(|v| *v = offset);
-            // One scaled column of y per embedding dimension: plain axpy loops.
-            for (&coefficient, column) in a.iter().zip(vy_t.chunks_exact(len_y)) {
-                let c = slope * coefficient;
-                for (slot, &v) in row.iter_mut().zip(column) {
-                    *slot = c.mul_add(v, *slot);
-                }
+            // One scaled column of y per embedding dimension, four at a time.
+            let mut coefficients = a.chunks_exact(4);
+            let mut columns = vy_t.chunks_exact(4 * len_y);
+            for (c, block) in (&mut coefficients).zip(&mut columns) {
+                let (x0, rest) = block.split_at(len_y);
+                let (x1, rest) = rest.split_at(len_y);
+                let (x2, x3) = rest.split_at(len_y);
+                let scaled = [slope * c[0], slope * c[1], slope * c[2], slope * c[3]];
+                kernels::axpy4(row, scaled, x0, x1, x2, x3);
+            }
+            let tail = columns.remainder().chunks_exact(len_y);
+            for (&coefficient, column) in coefficients.remainder().iter().zip(tail) {
+                kernels::axpy(row, slope * coefficient, column);
             }
         }
     }
@@ -92,6 +135,27 @@ fn transpose(matrix: &[f32], dim: usize) -> Vec<f32> {
         }
     }
     out
+}
+
+/// Convert a single-precision value in the normal half range to half
+/// precision, rounding to nearest (values here are components of unit vectors).
+fn f32_to_half(value: f32) -> u16 {
+    let bits = value.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let exponent = ((bits >> 23) & 0xff) as i32 - 127 + 15;
+    let fraction = bits & 0x007f_ffff;
+    if exponent <= 0 {
+        // Below the half normal range: flush to signed zero (|value| < 6.1e-5).
+        return sign;
+    }
+    if exponent >= 31 {
+        return sign | 0x7c00;
+    }
+    let mut half = ((exponent as u32) << 10) | (fraction >> 13);
+    if fraction & 0x1000 != 0 {
+        half += 1;
+    }
+    sign | half as u16
 }
 
 /// Convert an IEEE half-precision value to single precision.
@@ -111,18 +175,6 @@ fn half_to_f32(half: u16) -> f32 {
         _ => sign | ((exponent + 112) << 23) | (fraction << 13),
     };
     f32::from_bits(bits)
-}
-
-/// `exp(x)` with a relative error below 2e-4, written so that loops over it vectorise.
-#[inline(always)]
-pub fn fast_exp(x: f32) -> f32 {
-    let t = x.clamp(-40.0, 40.0) * std::f32::consts::LOG2_E;
-    let k = t.floor();
-    let f = t - k;
-    let poly = 1.0
-        + f * (0.693_147_2
-            + f * (0.240_226_5 + f * (0.055_504_1 + f * (0.009_618_1 + f * 0.001_333_4))));
-    poly * f32::from_bits(((k as i32 + 127) as u32) << 23)
 }
 
 #[cfg(test)]
@@ -147,6 +199,14 @@ mod tests {
     }
 
     #[test]
+    fn half_round_trip_is_close() {
+        for &value in &[0.0f32, 1.0, -1.0, 0.333, -0.0721, 0.999_9, 1e-3] {
+            let back = half_to_f32(f32_to_half(value));
+            assert!((back - value).abs() <= 6e-4 * value.abs().max(0.1), "{value} -> {back}");
+        }
+    }
+
+    #[test]
     fn half_conversion_matches_known_values() {
         assert_eq!(half_to_f32(0x3c00), 1.0);
         assert_eq!(half_to_f32(0xc000), -2.0);
@@ -154,15 +214,5 @@ mod tests {
         assert_eq!(half_to_f32(0x0000), 0.0);
         assert_eq!(half_to_f32(0x0001), 5.960_464_5e-8);
         assert_eq!(half_to_f32(0x7c00), f32::INFINITY);
-    }
-
-    #[test]
-    fn fast_exp_is_close_to_exp() {
-        let mut x = -20.0f32;
-        while x < 20.0 {
-            let (got, want) = (fast_exp(x), x.exp());
-            assert!(((got - want) / want).abs() < 2e-4, "exp({x}): {got} vs {want}");
-            x += 0.0137;
-        }
     }
 }

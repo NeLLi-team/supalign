@@ -17,8 +17,10 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -32,8 +34,12 @@ import msascore
 logger = logging.getLogger("evalmsa")
 
 PROJECT = Path(__file__).resolve().parent.parent
-COHORT = PROJECT / "data" / "bench" / "paper940"
-RUNS = PROJECT / "work" / "runs"
+# Timed runs point both directories at a RAM disk, so that file access on the
+# slow scratch disk does not enter the wall times.
+COHORT = Path(
+    os.environ.get("SUPALIGN_COHORT", PROJECT / "data" / "bench" / "paper940")
+)
+RUNS = Path(os.environ.get("SUPALIGN_RUNS", PROJECT / "work" / "runs"))
 SOURCE = Path("/home/fschulz/dev/nelli-bio-bench")
 SOURCE_DATA = SOURCE / "data" / "aries-paper-20261114"
 SOURCE_BASELINES = (
@@ -191,7 +197,9 @@ def run_family(family: Family, out_root: Path, args: argparse.Namespace) -> dict
     work = out_root / family.key
     out = work / "out.afa"
     record = {"key": family.key, "status": "ok", "wall_s": 0.0, "reused": True}
-    if out.exists() and out.stat().st_size > 0 and not args.rerun:
+    previous = work / "run.json"
+    finished = previous.exists() and json.loads(previous.read_text())["status"] == "ok"
+    if finished and out.exists() and out.stat().st_size > 0 and not args.rerun:
         return record
     work.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
@@ -203,19 +211,24 @@ def run_family(family: Family, out_root: Path, args: argparse.Namespace) -> dict
     if args.cores:
         argv = ["taskset", "-c", args.cores, *argv]
     started = time.perf_counter()
-    try:
-        done = subprocess.run(
-            argv,
-            cwd=work,
-            capture_output=True,
-            text=True,
-            timeout=family.cap_s,
-            check=False,
-        )
-        status = "ok" if done.returncode == 0 and out.exists() else "failed"
-        (work / "stderr.txt").write_text(done.stderr[-20000:], encoding="utf-8")
-    except subprocess.TimeoutExpired:
-        status = "timeout"
+    # The command runs in its own process group, so that a timeout stops every
+    # process it started and none of them disturbs the next family.
+    with subprocess.Popen(
+        argv,
+        cwd=work,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    ) as process:
+        try:
+            _, stderr = process.communicate(timeout=family.cap_s)
+            status = "ok" if process.returncode == 0 and out.exists() else "failed"
+            (work / "stderr.txt").write_text(stderr[-20000:], encoding="utf-8")
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            status = "timeout"
     record.update(
         status=status, wall_s=round(time.perf_counter() - started, 4), reused=False
     )
@@ -252,7 +265,12 @@ def score_output(family: Family, out_root: Path) -> dict:
     out = out_root / family.key / "out.afa"
     run_json = out.with_name("run.json")
     if run_json.exists():
-        row["wall_s"] = json.loads(run_json.read_text(encoding="utf-8"))["wall_s"]
+        run = json.loads(run_json.read_text(encoding="utf-8"))
+        row["wall_s"] = run["wall_s"]
+        if run["status"] != "ok":
+            # A run that failed or timed out scores zero, whatever it wrote.
+            row["status"] = run["status"]
+            return row
     if not out.exists():
         return row
     try:

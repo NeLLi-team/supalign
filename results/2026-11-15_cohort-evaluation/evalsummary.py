@@ -1,0 +1,310 @@
+"""Tables and figures of the cohort evaluation, shared by the notebook.
+
+Reads the per-family score tables of the tools run here (``work/runs/*``) and
+the frozen per-family table of the ARIES comparison in nelli-bio-bench. A
+family that a tool failed on, or did not finish, scores zero.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+
+import polars as pl
+
+PROJECT = Path(__file__).resolve().parents[2]
+RUNS = PROJECT / "work" / "runs"
+DATASETS = ("BAliBASE", "HOMSTRAD", "QuanTest2")
+N_FAMILIES = {"BAliBASE": 218, "HOMSTRAD": 571, "QuanTest2": 151}
+
+# Runs made here: label -> display name.
+LOCAL_TOOLS = {
+    "final-teacher-gpu": "supalign teacher (GPU embeddings)",
+    "final-teacher-cpu": "supalign teacher (CPU)",
+    "final-student": "supalign student (CPU)",
+    "final-classical": "supalign, no model",
+    "final-fast": "supalign --fast, no model",
+    "base-mafft": "MAFFT 7.526 --auto",
+    "base-clustalo": "Clustal Omega 1.2.4",
+    "base-famsa": "FAMSA 2.4.1",
+    "base-kalign": "Kalign 3.6.0",
+}
+# Tools taken from the nelli-bio-bench table (same host, 8 threads).
+FROZEN_TOOLS = {
+    "aries": "ARIES (GPU)",
+    "PlaitMSA": "PlaitMSA",
+    "Column Accord": "Column Accord",
+    "PosteriorWeaveGPU": "PosteriorWeaveGPU (GPU)",
+    "pmsa 0.1.0": "pmsa 0.1.0",
+    "muscle": "MUSCLE 5.3",
+}
+
+
+def split_of(key: str) -> str:
+    """Dev or test split of a family, as in ``bench/evalmsa.py``."""
+    digest = hashlib.sha1(key.encode(), usedforsecurity=False).digest()
+    return "dev" if digest[0] * 100 // 256 < 30 else "test"
+
+
+def frozen_table() -> pl.DataFrame:
+    """Per-family rows of the tools measured in nelli-bio-bench."""
+    path = max((PROJECT / "data" / "bench").glob("baselines-paper-families-*.json"))
+    rows = []
+    for row in json.loads(path.read_text(encoding="utf-8")):
+        if row["tool"] not in FROZEN_TOOLS:
+            continue
+        key = f"{row['dataset']}-{row['family']}"
+        rows.append(
+            {
+                "tool": FROZEN_TOOLS[row["tool"]],
+                "dataset": row["dataset"],
+                "key": key,
+                "split": split_of(key),
+                "status": row["status"],
+                "sp": float(row["paper_sp"]),
+                "tc": float(row["paper_tc"]),
+                "wall_s": float(row["wall_s"] or 0.0),
+            }
+        )
+    return pl.DataFrame(rows)
+
+
+def local_table() -> pl.DataFrame:
+    """Per-family rows of the tools run in this project."""
+    frames = []
+    for label, name in LOCAL_TOOLS.items():
+        path = RUNS / label / "scores-all.tsv"
+        if not path.exists():
+            continue
+        frame = pl.read_csv(path, separator="\t").select(
+            pl.lit(name).alias("tool"),
+            "dataset",
+            "key",
+            "split",
+            "status",
+            pl.col("sp").cast(pl.Float64),
+            pl.col("tc_strict").cast(pl.Float64).alias("tc"),
+            pl.col("wall_s").cast(pl.Float64),
+        )
+        frames.append(frame)
+    return pl.concat(frames)
+
+
+def all_rows() -> pl.DataFrame:
+    """Per-family rows of every tool."""
+    return pl.concat([local_table(), frozen_table()])
+
+
+def summary(rows: pl.DataFrame, split: str | None = None) -> pl.DataFrame:
+    """Mean SP and TC and summed wall time per tool and dataset.
+
+    Means divide by the number of families of the dataset (or of the split),
+    so a missing or failed family counts as zero. ``complete`` is false when
+    a tool has no terminal result for some family.
+    """
+    if split is not None:
+        rows = rows.filter(pl.col("split") == split)
+    cohort = (
+        all_rows()
+        .filter(pl.col("tool") == "supalign, no model")
+        .select("dataset", "key", "split")
+    )
+    if split is not None:
+        cohort = cohort.filter(pl.col("split") == split)
+    sizes = cohort.group_by("dataset").agg(pl.len().alias("n_families"))
+    return (
+        rows.group_by("tool", "dataset")
+        .agg(
+            pl.col("sp").sum().alias("sp_sum"),
+            pl.col("tc").sum().alias("tc_sum"),
+            pl.col("wall_s").sum().alias("wall_s"),
+            (pl.col("status") == "ok").sum().alias("n_ok"),
+            (pl.col("status") != "pending").sum().alias("n_terminal"),
+        )
+        .join(sizes, on="dataset")
+        .with_columns(
+            (pl.col("sp_sum") / pl.col("n_families")).alias("SP"),
+            (pl.col("tc_sum") / pl.col("n_families")).alias("TC"),
+            (pl.col("n_terminal") == pl.col("n_families")).alias("complete"),
+        )
+        .select(
+            "tool", "dataset", "SP", "TC", "wall_s", "n_ok", "n_families", "complete"
+        )
+    )
+
+
+def wide(table: pl.DataFrame) -> pl.DataFrame:
+    """One row per tool: SP, TC and wall time of each dataset side by side.
+
+    Results of incomplete tool and dataset combinations are left empty.
+    """
+    table = table.filter(pl.col("complete"))
+    frames = None
+    for dataset in DATASETS:
+        part = table.filter(pl.col("dataset") == dataset).select(
+            "tool",
+            pl.col("SP").round(4).alias(f"{dataset} SP"),
+            pl.col("TC").round(4).alias(f"{dataset} TC"),
+            pl.col("wall_s").round(0).cast(pl.Int64).alias(f"{dataset} s"),
+        )
+        frames = (
+            part
+            if frames is None
+            else frames.join(part, on="tool", how="full", coalesce=True)
+        )
+    order = {
+        name: i
+        for i, name in enumerate([*LOCAL_TOOLS.values(), *FROZEN_TOOLS.values()])
+    }
+    return frames.sort(pl.col("tool").replace_strict(order, default=99))
+
+
+def provenance() -> str:
+    """Execution time, source revision, versions and the run provenance file."""
+    import datetime  # noqa: PLC0415  # used by this report function only
+    import subprocess  # noqa: PLC0415  # used by this report function only
+    import sys  # noqa: PLC0415  # used by this report function only
+
+    def git(*args: str) -> str:
+        done = subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=True, cwd=PROJECT
+        )
+        return done.stdout.strip()
+
+    here = Path(__file__).resolve().parent
+    now = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    lines = [
+        f"executed (UTC): {now}",
+        f"git revision: {git('rev-parse', 'HEAD')} (uncommitted changes: {dirty})",
+        f"python {sys.version.split()[0]}, polars {pl.__version__}",
+        "command: jupyter nbconvert --to notebook --execute --inplace evaluation.ipynb",
+        "--- provenance.txt of the timed runs ---",
+        (here / "provenance.txt").read_text(encoding="utf-8").strip(),
+    ]
+    return "\n".join(lines)
+
+
+def paired(
+    rows: pl.DataFrame, tool_a: str, tool_b: str, split: str | None = None
+) -> pl.DataFrame:
+    """Per-family differences ``tool_a - tool_b`` with a Wilcoxon signed-rank test.
+
+    One row per dataset and metric: the mean difference, the number of
+    families where ``tool_a`` is better, worse or equal, and the two-sided
+    p-value.
+    """
+    from scipy.stats import wilcoxon  # noqa: PLC0415  # only this function needs scipy
+
+    if split is not None:
+        rows = rows.filter(pl.col("split") == split)
+    first = rows.filter(pl.col("tool") == tool_a).select(
+        "dataset", "key", pl.col("sp").alias("sp_a"), pl.col("tc").alias("tc_a")
+    )
+    second = rows.filter(pl.col("tool") == tool_b).select(
+        "key", pl.col("sp").alias("sp_b"), pl.col("tc").alias("tc_b")
+    )
+    joined = first.join(second, on="key")
+    out = []
+    for dataset in DATASETS:
+        part = joined.filter(pl.col("dataset") == dataset)
+        if part.height == 0:
+            continue
+        for metric in ("sp", "tc"):
+            diff = (part[f"{metric}_a"] - part[f"{metric}_b"]).to_numpy()
+            p_value = wilcoxon(diff).pvalue if (diff != 0).any() else 1.0
+            out.append(
+                {
+                    "dataset": dataset,
+                    "metric": metric.upper(),
+                    "families": part.height,
+                    "mean difference": round(float(diff.mean()), 4),
+                    "better": int((diff > 1e-9).sum()),
+                    "worse": int((diff < -1e-9).sum()),
+                    "equal": int((abs(diff) <= 1e-9).sum()),
+                    "p": f"{p_value:.1e}",
+                }
+            )
+    return pl.DataFrame(out)
+
+
+def balibase_sets(rows: pl.DataFrame) -> pl.DataFrame:
+    """Mean SP and TC per BAliBASE reference set, for tools with every family."""
+    bali = rows.filter(pl.col("dataset") == "BAliBASE").with_columns(
+        ("RV" + pl.col("key").str.slice(11, 2)).alias("set")
+    )
+    by_set = bali.group_by("tool", "set").agg(
+        pl.col("sp").mean().round(3).alias("SP"),
+        pl.col("tc").mean().round(3).alias("TC"),
+        pl.len().alias("n"),
+    )
+    complete = by_set.filter(pl.col("n") == pl.col("n").max().over("set"))
+    table = complete.sort("set").pivot(on="set", index="tool", values=["SP", "TC"])
+    return table.sort("SP_RV11", descending=True)
+
+
+def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
+    """Draw mean SP against summed wall time, one panel per dataset.
+
+    Writes ``<stem>.png`` and ``<stem>.svg``. Points carry numbers; the key
+    is the fourth panel. supalign modes are circles in the accent colour;
+    other tools are grey squares.
+    """
+    import sys  # noqa: PLC0415  # path setup for the style module
+
+    import matplotlib.pyplot as plt  # noqa: PLC0415  # only the figure needs it
+
+    sys.path.insert(0, str(Path.home() / ".agents/skills/beautiful-data-viz/assets"))
+    from beautiful_style import set_beautiful_style  # noqa: PLC0415  # house style
+
+    cfg = set_beautiful_style(medium="paper")
+    table = summary(rows).filter(pl.col("complete"))
+    names = [*LOCAL_TOOLS.values(), *FROZEN_TOOLS.values()]
+    present = set(table["tool"].to_list())
+    number = {name: i + 1 for i, name in enumerate(n for n in names if n in present)}
+    fig, axes = plt.subplots(
+        1, 4, figsize=(14.5, 4.4), gridspec_kw={"width_ratios": [1, 1, 1, 0.62]}
+    )
+    for ax, dataset in zip(axes[:3], DATASETS, strict=True):
+        for row in table.filter(pl.col("dataset") == dataset).iter_rows(named=True):
+            mine = row["tool"].startswith("supalign")
+            ax.scatter(
+                row["wall_s"],
+                row["SP"],
+                s=150,
+                marker="o" if mine else "s",
+                facecolor=cfg.accent if mine else "0.88",
+                edgecolor=cfg.accent if mine else "0.45",
+                linewidth=0.8,
+                zorder=3 if mine else 2,
+            )
+            ax.annotate(
+                str(number[row["tool"]]),
+                (row["wall_s"], row["SP"]),
+                ha="center",
+                va="center",
+                fontsize=7,
+                color="white" if mine else "0.15",
+                zorder=4,
+            )
+        ax.set_xscale("log")
+        ax.set_xlabel("summed wall time, 8 threads (s)")
+        ax.set_ylabel("mean SP")
+        ax.text(0.02, 0.97, dataset, transform=ax.transAxes, va="top", fontsize=10)
+    key = axes[3]
+    key.axis("off")
+    for name, index in number.items():
+        mine = name.startswith("supalign")
+        y = 1.0 - (index - 0.5) / len(number)
+        key.text(
+            0.0,
+            y,
+            f"{index:>2}  {name}",
+            transform=key.transAxes,
+            va="center",
+            fontsize=8,
+            color=cfg.accent if mine else "0.25",
+        )
+    fig.tight_layout()
+    fig.savefig(stem.with_suffix(".png"), dpi=300)
+    fig.savefig(stem.with_suffix(".svg"))
+    plt.show()

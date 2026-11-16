@@ -6,11 +6,14 @@
 //! through its posteriors with the nearest core sequences.
 
 use crate::consistency::{pair_list, relax, PairTable, Relax};
-use crate::embed::{fast_exp, Embeddings};
+use crate::embed::Embeddings;
+use crate::kernels;
 use crate::fasta::Record;
 use crate::pairhmm::{posterior, PairModel, Workspace};
 use crate::params::Params;
-use crate::progressive::{align_to_columns, progressive, render, Group, MergeSettings};
+use crate::progressive::{
+    align_to_columns, progressive, refine, render, Group, MergeSettings,
+};
 use crate::sparse::SparseMat;
 use crate::subst::{blosum62_odds, encode, NSYM};
 use crate::tree::upgma;
@@ -18,39 +21,87 @@ use rayon::prelude::*;
 use std::time::Instant;
 
 /// Align the records and return one aligned row per record, in input order.
+///
+/// A record without residues gets a row of gaps. An error is returned when
+/// the embeddings do not match the records.
 pub fn align(
     records: &[Record],
     params: &Params,
     embeddings: Option<&Embeddings>,
-) -> Vec<Vec<u8>> {
+) -> Result<Vec<Vec<u8>>, String> {
+    if let Some(emb) = embeddings {
+        if emb.vectors.len() != records.len() {
+            return Err(format!(
+                "embeddings hold {} sequences, the input {}",
+                emb.vectors.len(),
+                records.len()
+            ));
+        }
+        for (index, record) in records.iter().enumerate() {
+            if emb.len_of(index) != record.residues.len() {
+                return Err(format!(
+                    "embedding of sequence {} ({}) has {} residues, the input {}",
+                    index + 1,
+                    record.header,
+                    emb.len_of(index),
+                    record.residues.len()
+                ));
+            }
+        }
+    }
+    // Empty records take no part in the alignment.
+    let kept: Vec<usize> = (0..records.len()).filter(|&i| !records[i].residues.is_empty()).collect();
+    if kept.len() < records.len() {
+        let subset: Vec<Record> = kept.iter().map(|&i| records[i].clone()).collect();
+        let sub_embeddings = embeddings.map(|emb| emb.subset(&kept));
+        let aligned = if subset.is_empty() {
+            Vec::new()
+        } else {
+            align(&subset, params, sub_embeddings.as_ref())?
+        };
+        let width = aligned.first().map_or(0, Vec::len);
+        let mut rows = vec![vec![b'-'; width]; records.len()];
+        for (row, &index) in aligned.into_iter().zip(&kept) {
+            rows[index] = row;
+        }
+        return Ok(rows);
+    }
     let n = records.len();
     let residues: Vec<&[u8]> = records.iter().map(|r| r.residues.as_slice()).collect();
     if n == 1 {
-        return vec![residues[0].to_vec()];
+        return Ok(vec![residues[0].to_vec()]);
     }
     let codes: Vec<Vec<u8>> = residues.iter().map(|r| encode(r)).collect();
     let lens: Vec<usize> = codes.iter().map(Vec::len).collect();
-    assert!(lens.iter().all(|&l| l > 0), "empty sequence in input");
-    if let Some(emb) = embeddings {
-        assert_eq!(emb.vectors.len(), n, "embedding file has a different sequence count");
-        for (index, &len) in lens.iter().enumerate() {
-            assert_eq!(emb.len_of(index), len, "embedding length differs for sequence {index}");
-        }
-    }
     let scorer = Scorer::new(&codes, params, embeddings);
     let clock = Instant::now();
     let group = if n <= params.core_max {
         let ids: Vec<usize> = (0..n).collect();
-        align_core(&scorer, &ids, &clock).group
+        align_core(&scorer, &ids, params.absent_vote, &clock).group
     } else {
         align_large(&scorer, &lens, &clock)
     };
     report(params, &clock, "done, columns", group.ncols);
-    render(&group, &residues)
+    if params.verbose {
+        let seconds = |stage: usize| {
+            crate::pairhmm::STAGE_NANOS[stage].load(std::sync::atomic::Ordering::Relaxed) as f64
+                * 1e-9
+        };
+        eprintln!(
+            "pair DP cpu seconds: forward {:.3}, backward {:.3}, extraction {:.3}; \
+             fallbacks: {} double precision, {} log space",
+            seconds(0),
+            seconds(1),
+            seconds(2),
+            crate::pairhmm::FALLBACKS.load(std::sync::atomic::Ordering::Relaxed),
+            crate::pairhmm::LOG_SPACE_FALLBACKS.load(std::sync::atomic::Ordering::Relaxed)
+        );
+    }
+    Ok(render(&group, &residues))
 }
 
 /// Emission odds and pair posteriors for sequences addressed by input index.
-struct Scorer<'a> {
+pub struct Scorer<'a> {
     codes: &'a [Vec<u8>],
     params: &'a Params,
     embeddings: Option<&'a Embeddings>,
@@ -60,7 +111,11 @@ struct Scorer<'a> {
 }
 
 impl<'a> Scorer<'a> {
-    fn new(codes: &'a [Vec<u8>], params: &'a Params, embeddings: Option<&'a Embeddings>) -> Self {
+    pub fn new(
+        codes: &'a [Vec<u8>],
+        params: &'a Params,
+        embeddings: Option<&'a Embeddings>,
+    ) -> Self {
         let sub_temp =
             if embeddings.is_some() { 1.0 / params.sub_mix.max(1e-6) } else { params.temp };
         Self {
@@ -76,30 +131,41 @@ impl<'a> Scorer<'a> {
                 e2: params.e2,
                 t_open: params.t_open,
                 t_ext: params.t_ext,
+                t_long: params.t_long,
+                t_long_ext: params.t_long_ext,
             },
         }
     }
 
     /// Posterior matrix of the pair `(x, y)`; rows are residues of `x`.
-    fn posterior(&self, ws: &mut Workspace, x: usize, y: usize) -> SparseMat {
+    pub fn posterior(&self, ws: &mut Workspace, x: usize, y: usize) -> SparseMat {
         let (sx, sy) = (&self.codes[x], &self.codes[y]);
         let (lx, ly) = (sx.len(), sy.len());
         let emis = ws.emissions_mut(lx, ly);
         match self.embeddings {
             Some(emb) => {
                 emb.logits(x, y, self.params.emb_gain, self.params.emb_shift, emis);
-                emis.iter_mut().for_each(|v| *v = fast_exp(*v));
+                kernels::exp_in_place(emis);
             }
             None => emis.iter_mut().for_each(|v| *v = 1.0),
         }
         if self.mix_substitution {
-            for (i, &a) in sx.iter().enumerate() {
-                let odds_row = &self.odds[a as usize];
-                let out = &mut emis[i * ly..(i + 1) * ly];
-                for (slot, &b) in out.iter_mut().zip(sy.iter()) {
-                    *slot *= odds_row[b as usize];
+            // Odds of every residue class against y, one row per class, so
+            // that each row of the matrix needs one vector multiply.
+            let mut profile = std::mem::take(&mut ws.profile);
+            profile.clear();
+            profile.resize(NSYM * ly, 0.0);
+            for (a, row) in profile.chunks_exact_mut(ly).enumerate() {
+                for (slot, &b) in row.iter_mut().zip(sy.iter()) {
+                    *slot = self.odds[a][b as usize];
                 }
             }
+            let emis = ws.emissions_mut(lx, ly);
+            for (i, &a) in sx.iter().enumerate() {
+                let row = &profile[a as usize * ly..(a as usize + 1) * ly];
+                kernels::mul_in_place(&mut emis[i * ly..(i + 1) * ly], row);
+            }
+            ws.profile = profile;
         }
         posterior(ws, lx, ly, &self.model, self.params.cutoff, self.params.row_cap).0
     }
@@ -139,8 +205,9 @@ struct Core {
     weights: Vec<f32>,
 }
 
-/// Full pipeline on the sequences `ids` (input indices).
-fn align_core(scorer: &Scorer, ids: &[usize], clock: &Instant) -> Core {
+/// Full pipeline on the sequences `ids` (input indices). `absent_vote` is the
+/// vote share of third sequences that lack a region, in the consistency step.
+fn align_core(scorer: &Scorer, ids: &[usize], absent_vote: f32, clock: &Instant) -> Core {
     let params = scorer.params;
     let n = ids.len();
     let lens: Vec<usize> = ids.iter().map(|&x| scorer.codes[x].len()).collect();
@@ -166,15 +233,21 @@ fn align_core(scorer: &Scorer, ids: &[usize], clock: &Instant) -> Core {
         factor_cutoff: params.factor_cutoff,
         cutoff: params.cutoff,
         abstain: params.abstain,
+        absent_vote,
         row_cap: params.row_cap,
+        witness_cap: params.witness_cap,
     };
     for _ in 0..params.rounds {
         table = relax(&table, &weights, settings, &lens);
         report(params, clock, "consistency round, entries", table.nnz());
     }
     let merge = MergeSettings { min_support: params.min_support };
-    let group = progressive(&tree, &table, &weights, &lens, merge);
+    let mut group = progressive(&tree, &table, &weights, &lens, merge);
     report(params, clock, "progressive, columns", group.ncols);
+    if params.refine > 0 {
+        group = refine(group, &tree, &table, &weights, merge, params.refine);
+        report(params, clock, "refinement, columns", group.ncols);
+    }
     Core { group, table, weights }
 }
 
@@ -183,9 +256,13 @@ fn align_large(scorer: &Scorer, lens: &[usize], clock: &Instant) -> Group {
     let params = scorer.params;
     let n = lens.len();
     let summaries: Vec<Vec<f32>> = (0..n).into_par_iter().map(|x| scorer.summary(x)).collect();
-    let core_ids = select_core(&summaries, lens, params.core_max, params.core_pick);
+    let pick = match params.core_pick {
+        2 => scorer.embeddings.is_some() as usize,
+        other => other,
+    };
+    let core_ids = select_core(&summaries, lens, params.core_max, pick);
     report(params, clock, "core selected, sequences", core_ids.len());
-    let core = align_core(scorer, &core_ids, clock);
+    let core = align_core(scorer, &core_ids, params.core_absent_vote, clock);
 
     let mut is_core = vec![false; n];
     core_ids.iter().for_each(|&x| is_core[x] = true);
@@ -512,8 +589,8 @@ mod tests {
             .collect();
         records.push(record("fragment", &base[20..50]));
         for core_max in [1000, 5] {
-            let params = Params { core_max, add_hubs: 4, ..Params::default() };
-            let rows = align(&records, &params, None);
+            let params = Params { core_max, add_hubs: 4, dist_kind: 0, ..Params::default() };
+            let rows = align(&records, &params, None).unwrap();
             let width = rows[0].len();
             for (record, row) in records.iter().zip(&rows) {
                 assert_eq!(row.len(), width, "ragged alignment, core_max {core_max}");
@@ -529,5 +606,25 @@ mod tests {
             }
             assert_eq!(column_of(&rows[12], 10), reference, "fragment, core_max {core_max}");
         }
+    }
+
+    #[test]
+    fn empty_and_tiny_sequences_are_handled() {
+        let records = vec![
+            record("a", "MKVLAAGIVGLSLLTGCSS"),
+            record("empty", ""),
+            record("b", "MKVLAAGIVALSLLTGCSS"),
+            record("one", "K"),
+            record("two", "GI"),
+        ];
+        let rows = align(&records, &Params::default(), None).unwrap();
+        let width = rows[0].len();
+        for (record, row) in records.iter().zip(&rows) {
+            assert_eq!(row.len(), width);
+            assert_eq!(ungapped(row), record.residues);
+        }
+        assert!(rows[1].iter().all(|&c| c == b'-'));
+        let only_empty = align(&[record("x", "")], &Params::default(), None).unwrap();
+        assert_eq!(only_empty, vec![Vec::<u8>::new()]);
     }
 }
