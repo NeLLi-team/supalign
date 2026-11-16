@@ -204,6 +204,13 @@ Held-out test split (70% of the families; no setting was chosen on them):
   summed time and a higher mean SP and TC, and only supalign modes are on the
   accuracy-time frontier. This compares means and summed times, not single
   families. It holds for all families and for the held-out test split.
+- **No single mode is both the most accurate and the fastest.** The teacher
+  encoder processes about 90,000 residues per second on the GPU used here.
+  Its forward pass alone needs 287 s for the 25.8 million residues of
+  QuanTest2 and 28 s for BAliBASE, before any alignment; FAMSA takes 102 s
+  and 65 s for the whole run, Kalign 74 s and 26 s. The fast classical tools
+  therefore stay faster than the teacher mode, and the no-model modes are
+  the ones that beat them in speed.
 
 **Correction in 0.1.1.** In 0.1.0 the two no-model modes chose the core of a
 large family as evenly spaced sequences in input order. QuanTest2 lists its

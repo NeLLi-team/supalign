@@ -745,6 +745,28 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
   the earlier build are labelled beside every table; `bench/shuffled_run.sh`
   refuses `--emb`; one evidence link and two stale wordings were corrected.
 
+## Fifth round: one more idea and the speed floor (2026-11-16 UTC)
+
+- Second placement pass (prototype, not committed; `add_rounds=2`): after
+  the first pass, every added sequence votes again through its nearest
+  sequences of the whole input (dipeptide cosine) and the columns that these
+  were given. QuanTest2 dev, no model (`bench/try.sh`, labels `r5-*`): first
+  pass alone SP 0.8015, TC 0.6990 in 39 s; second pass with 14 neighbours
+  0.8004 / 0.6973 in 72 s, with 8 neighbours 0.8004 / 0.7012 in 46 s, with
+  24 neighbours 0.7971 / 0.6959 in 113 s. Not adopted; the prototype was
+  removed (`git apply -R`), and the build is again the published binary
+  (`f9162b275033347d`).
+- Speed floor of the teacher mode. Residues in the cohort inputs: BAliBASE
+  2,534,983 (218 families, 6,222 sequences), HOMSTRAD 388,519 (571 families,
+  2,010 sequences), QuanTest2 25,803,358 (151 families, 151,000 sequences).
+  Measured throughput of the teacher encoder on the GPU (ESM-2 650M, half
+  precision): 81,000 to 90,000 residues per second, 131,000 with
+  `torch.compile` on one family (fourth round). Forward pass alone at
+  90,000: 28 s, 4 s and 287 s; at 131,000: 19 s, 3 s and 197 s. Whole runs
+  of FAMSA: 65 s, 14 s, 102 s; of Kalign: 26 s, 4 s, 74 s. The teacher mode
+  cannot be faster than these tools on QuanTest2 with this encoder on one
+  GPU, whatever the aligner does.
+
 ## Engine trials
 
 - `bench/try.sh LABEL [DATASETS] -- <supalign arguments>` runs the dev split

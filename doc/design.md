@@ -174,6 +174,7 @@ Evidence for each item is on the dev split, in `work/runs/` (see
 | Core without a model: farthest-first, most central, or spread by centrality | QuanTest2 dev SP 0.775, 0.761 and 0.804 against 0.805 for representatives (all with direct votes and 24 core sequences per added sequence) |
 | Representatives as the core with embeddings | QuanTest2 dev SP 0.876 against 0.886 for farthest-first |
 | A consistency step through the core's pair matrices before an added sequence votes for columns | Slower and less accurate than direct votes: QuanTest2 dev SP 0.794 against 0.802 without a model (64 s against 39 s), 0.877 against 0.886 with teacher embeddings |
+| A second placement pass in which every added sequence votes through its nearest sequences of the whole input and their columns | No gain: QuanTest2 dev SP 0.800 against 0.802 with 8, 14 or 24 neighbours, for 1.2 to 2.9 times the time |
 | More core sequences per added sequence, or a larger core, without a model | Flat: QuanTest2 dev SP 0.797 to 0.805 for cores of 16 to 48 and 14 to 48 core sequences per added sequence |
 | A second BLOSUM62 pair model at another temperature (0.6 to 1.3), no model | No consistent gain: BAliBASE SP 0.884 to 0.887 against 0.886, HOMSTRAD SP 0.836 to 0.851 against 0.848 |
 | Pair posteriors raised to the power 0.8 before consistency, no model | A small gain alone (BAliBASE TC 0.637 against 0.632) and none with the Gonnet second model (TC 0.643 against 0.645) |

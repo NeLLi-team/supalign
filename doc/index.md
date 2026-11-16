@@ -309,6 +309,14 @@ on 336 of 423 SABRE sets, and wherever Q agrees TC agrees
 
 - The teacher mode needs a GPU for large inputs. On CPU the teacher costs
   about 2 ms per residue at 8 threads.
+- No single mode is both the most accurate and the fastest, and with this
+  encoder none can be. The teacher processes about 90,000 residues per
+  second on the GPU used here (131,000 with a compiled model, measured on
+  one family). The cohort holds 25.8 million residues in QuanTest2, 2.5
+  million in BAliBASE and 0.4 million in HOMSTRAD, so the forward pass alone
+  takes 287 s, 28 s and 4 s. FAMSA needs 102 s, 65 s and 14 s for the whole
+  run and Kalign 74 s, 26 s and 4 s. On HOMSTRAD the teacher run is bound by
+  one process and one server request per family (17 s for 571 families).
 - The choices for large families (core size, number of core sequences per
   added sequence, the kind of core) were made on 49 dev families, and the
   response to core size was flat there (SP 0.797 to 0.805). On the test
