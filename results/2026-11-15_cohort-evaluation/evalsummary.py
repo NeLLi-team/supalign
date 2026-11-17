@@ -368,7 +368,7 @@ def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
     """Draw mean SP against summed wall time, one panel per dataset.
 
     Writes ``<stem>.png`` and ``<stem>.svg``. Points carry numbers; the key
-    is the fourth panel. supalign modes are circles in the accent colour;
+    is below the panels. supalign modes are circles in the accent colour;
     other tools are grey squares.
     """
     import sys  # noqa: PLC0415  # path setup for the style module
@@ -383,16 +383,18 @@ def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
     names = [*LOCAL_TOOLS.values(), *FROZEN_TOOLS.values()]
     present = set(table["tool"].to_list())
     number = {name: i + 1 for i, name in enumerate(n for n in names if n in present)}
-    fig, axes = plt.subplots(
-        1, 4, figsize=(14.5, 4.4), gridspec_kw={"width_ratios": [1, 1, 1, 0.62]}
-    )
-    for ax, dataset in zip(axes[:3], DATASETS, strict=True):
+    key_columns = 4
+    key_rows = -(-len(number) // key_columns)
+    fig = plt.figure(figsize=(10.5, 3.9 + 0.25 * key_rows))
+    grid = fig.add_gridspec(2, 3, height_ratios=[3.9, 0.25 * key_rows])
+    axes = [fig.add_subplot(grid[0, column]) for column in range(3)]
+    for ax, dataset in zip(axes, DATASETS, strict=True):
         for row in table.filter(pl.col("dataset") == dataset).iter_rows(named=True):
             mine = row["tool"].startswith("supalign")
             ax.scatter(
                 row["wall_s"],
                 row["SP"],
-                s=150,
+                s=130,
                 marker="o" if mine else "s",
                 facecolor=cfg.accent if mine else "0.88",
                 edgecolor=cfg.accent if mine else "0.45",
@@ -420,14 +422,14 @@ def pareto_figure(rows: pl.DataFrame, stem: Path) -> None:
             va="bottom",
             fontsize=10,
         )
-    key = axes[3]
+    key = fig.add_subplot(grid[1, :])
     key.axis("off")
     for name, index in number.items():
         mine = name.startswith("supalign")
-        y = 1.0 - (index - 0.5) / len(number)
+        column, row = divmod(index - 1, key_rows)
         key.text(
-            0.0,
-            y,
+            column / key_columns,
+            1.0 - (row + 0.5) / key_rows,
             f"{index:>2}  {name}",
             transform=key.transAxes,
             va="center",
@@ -474,11 +476,16 @@ def update_marked_block(path: Path, name: str, content: str) -> None:
 
 
 def main() -> int:
-    """Write the result tables into the README and the wiki landing page."""
+    """Write the result tables into the README and the wiki landing page.
+
+    The README shows the table of all families; the wiki page also shows the
+    table of the held-out test split.
+    """
     rows = all_rows()
-    for path in (PROJECT / "README.md", PROJECT / "doc" / "index.md"):
+    wiki = PROJECT / "doc" / "index.md"
+    for path in (PROJECT / "README.md", wiki):
         update_marked_block(path, "results-all", markdown_table(rows))
-        update_marked_block(path, "results-test", markdown_table(rows, "test"))
+    update_marked_block(wiki, "results-test", markdown_table(rows, "test"))
     return 0
 
 

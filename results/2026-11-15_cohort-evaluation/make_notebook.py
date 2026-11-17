@@ -39,7 +39,7 @@ earlier on 2026-11-15 with the same driver, before these records existed."""
 
 CAPTION = """**Figure.** Mean sum-of-pairs score against summed wall time for each
 dataset (BAliBASE 218 families, HOMSTRAD 571, QuanTest2 151). One numbered
-point per tool with a complete result; the key is on the right. Filled circles
+point per tool with a complete result; the key is below the panels. Filled circles
 in the accent colour are supalign modes; grey squares are other tools. Time
 axis: log scale, seconds, one process call per family at 8 threads; ARIES,
 PosteriorWeaveGPU and the GPU mode of supalign also use one GPU. Up and to the

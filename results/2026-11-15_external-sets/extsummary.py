@@ -269,7 +269,7 @@ def run_records() -> pl.DataFrame:
 
 
 def markdown_table(rows: pl.DataFrame, *, subset: str = "all") -> str:
-    """The summary as a Markdown table, for the README and the wiki."""
+    """The summary as a Markdown table, for the wiki."""
     table = summary(rows, subset=subset)
     header = ["Tool"]
     for title in BENCHES.values():
@@ -299,12 +299,12 @@ def update_marked_block(path: Path, name: str, content: str) -> None:
 
 
 def main() -> int:
-    """Write the result tables into the README and the wiki landing page."""
+    """Write the result tables into the wiki landing page."""
     rows = all_rows()
-    for path in (PROJECT / "README.md", PROJECT / "doc" / "index.md"):
-        update_marked_block(path, "external-all", markdown_table(rows))
-        independent = markdown_table(rows, subset="independent")
-        update_marked_block(path, "external-independent", independent)
+    wiki = PROJECT / "doc" / "index.md"
+    update_marked_block(wiki, "external-all", markdown_table(rows))
+    independent = markdown_table(rows, subset="independent")
+    update_marked_block(wiki, "external-independent", independent)
     return 0
 
 

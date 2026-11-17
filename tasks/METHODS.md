@@ -828,6 +828,58 @@ in front of an authenticated Caddy origin on loopback).
 - Not done: the index page was not viewed in a browser (its markup was
   checked for balance and links). The software itself is not on the site.
 
+## Shorter README (2026-11-16 UTC)
+
+Chef found the GitHub page sloppy: Figures 1 and 2 were near copies of
+Figures 3 and 4, and the page held too much text. Changes to `README.md`:
+
+- One workflow figure and one design figure (the run with a learned encoder,
+  `docs/model/`), side by side. The two figures of the run without a model
+  are linked (`docs/flow.svg`, `docs/ontology.svg`).
+- One results table (all families of the cohort). The table of the held-out
+  split, the two tables of the external benchmarks and the detailed
+  discussion stay in `doc/index.md`. `evalsummary.py` now writes only the
+  block `results-all` into the README, and `extsummary.py` writes only into
+  `doc/index.md`. Both were run afterwards; the tables did not change.
+- The sections "Command line", "Build the model files", "Reproduce the
+  evaluation", "Repository" and "Provenance" were cut. Their content is in
+  this file, in the two `README.md` files under `results/` and in
+  `tasks/code-overlap-methods.md`.
+- Size: 474 lines and 4,778 words before, 183 lines and about 1,700 words
+  after (about 350 of them in the table).
+- The plot of accuracy against time now has its key below the three panels
+  (`pareto_figure` in `evalsummary.py`; 10.5 by 4.9 inches, before 14.5 by
+  4.4), so that panels and text are larger at the width of a GitHub page.
+  The notebook was executed again for it.
+- Preview: `gh api -X POST /markdown -f mode=markdown -F text=@README.md`
+  returned the HTML that GitHub makes from the file; it keeps the `width`
+  and `align` attributes of the two side-by-side images. The HTML was opened
+  with a GitHub-like stylesheet in headless Chrome (`agent-browser` 0.33.1,
+  viewport 1280 px) and the full-page screenshot was read. Page height 5,832
+  px; all three images loaded; no table is wider than the text column.
+- Every link target of the README is a tracked file. The commands of
+  "Install and run" were compared with `bin/fetch_models.sh`,
+  `supalign/run.sh`, `ml/embed_server.py`, `ml/plm.py` and the content of the
+  head archive.
+- Review 8 (Astra through the Codex CLI, read-only; prompt
+  `tasks/reviews/review-prompt-8.txt`, report `codex-review-8.result.txt`):
+  no blocker, five major and four minor findings, all checked against the
+  source and applied. Major: (1) the independent external sets were described
+  too broadly; the text now says "no reference sequence in common with the
+  cohort" and "CATH superfamilies that training could use", and it states
+  again that the training data were not filtered against these benchmarks;
+  (2) the time ratio to ARIES now names the teacher mode with GPU embeddings;
+  (3) the commands assumed `supalign` on `PATH`, so an `export PATH` line was
+  added; (4) the GPU example now tells the reader to wait for the server's
+  "ready on" line; (5) the semantic overlap is a share of tokens (77 of
+  50,304), and the 0.74% noise level of the token measure had no recorded
+  source (now in `tasks/code-overlap-methods.md`). Minor: the scoring
+  conditions (reference core columns, a failed family scores zero) are back;
+  the sentence on the run without a model no longer claims that only two
+  steps differ; "with a model" is back in the sentence on the method outside
+  the reference library; `supalign/Cargo.toml` named BSD-3-Clause although
+  no license has been chosen, so the field was removed.
+
 ## Engine trials
 
 - `bench/try.sh LABEL [DATASETS] -- <supalign arguments>` runs the dev split

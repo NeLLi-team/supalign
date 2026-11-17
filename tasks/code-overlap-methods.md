@@ -57,6 +57,10 @@ Check: my `reference_range` output for msa equals the pilot's `repos-semantic.js
 - Each package against the other four, computed here: Clustal Omega 17.4 % (37,369 of
   215,337 tokens), FAMSA 3.4 % (14,604 of 428,768), Kalign 8.9 % (14,429 of 162,000),
   MAFFT 8.6 % (52,534 of 612,557), MUSCLE 7.1 % (14,926 of 211,316). Min 3.4, median 8.6, max 17.4.
+- Noise of the token measure: quoted, not recomputed. `website/code-overlap.json` of
+  nelli-bio-bench (working tree at commit `402928f`, read on 2026-11-16),
+  `method.noise_floor_p95` = 0.74 % (median 0.0) for runs of 40 tokens with at least 8
+  distinct symbols.
 - Unrelated-category noise: quoted, not recomputed. `work/code-overlap/pilot/repos-semantic.json`,
   `method.noise_floor_p95` = 1.25 % (median 0.0, 9,000 samples, threshold 0.82). The older
   `pilot/semantic.json` gives p95 1.04 % at 0.82 from `method.calibration` (6,861 samples).

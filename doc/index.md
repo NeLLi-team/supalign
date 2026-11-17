@@ -197,7 +197,7 @@ over ARIES in TC is largest there (0.090 on all families).
 ![Mean SP against summed wall time](results/accuracy_vs_time.png)
 
 **Figure.** Mean SP against summed wall time for each dataset. One numbered
-point per tool with a complete result; the key is on the right. Filled circles
+point per tool with a complete result; the key is below the panels. Filled circles
 are supalign modes, grey squares other tools. Time axis: log scale, seconds,
 one process call per family at 8 threads; ARIES, PosteriorWeaveGPU and the GPU
 mode of supalign also use one GPU.
