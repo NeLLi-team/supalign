@@ -828,7 +828,7 @@ in front of an authenticated Caddy origin on loopback).
 - Not done: the index page was not viewed in a browser (its markup was
   checked for balance and links). The software itself is not on the site.
 
-## Shorter README (2026-11-16 UTC)
+## Shorter README (2026-11-17 UTC)
 
 Chef found the GitHub page sloppy: Figures 1 and 2 were near copies of
 Figures 3 and 4, and the page held too much text. Changes to `README.md`:
@@ -845,18 +845,21 @@ Figures 3 and 4, and the page held too much text. Changes to `README.md`:
   evaluation", "Repository" and "Provenance" were cut. Their content is in
   this file, in the two `README.md` files under `results/` and in
   `tasks/code-overlap-methods.md`.
-- Size: 474 lines and 4,778 words before, 183 lines and about 1,700 words
+- Size: 474 lines and 4,778 words before, 190 lines and about 1,800 words
   after (about 350 of them in the table).
 - The plot of accuracy against time now has its key below the three panels
   (`pareto_figure` in `evalsummary.py`; 10.5 by 4.9 inches, before 14.5 by
   4.4), so that panels and text are larger at the width of a GitHub page.
-  The notebook was executed again for it.
+  The notebook was executed again for it (9 s); apart from the figure, the
+  caption, the provenance lines and the order of two tied rows in one table,
+  its outputs are the same as before.
 - Preview: `gh api -X POST /markdown -f mode=markdown -F text=@README.md`
   returned the HTML that GitHub makes from the file; it keeps the `width`
   and `align` attributes of the two side-by-side images. The HTML was opened
   with a GitHub-like stylesheet in headless Chrome (`agent-browser` 0.33.1,
-  viewport 1280 px) and the full-page screenshot was read. Page height 5,832
-  px; all three images loaded; no table is wider than the text column.
+  viewport 1280 px) and the full-page screenshot was read. Page height 6,053
+  px; all three images loaded; no table or code block is wider than the
+  text column.
 - Every link target of the README is a tracked file. The commands of
   "Install and run" were compared with `bin/fetch_models.sh`,
   `supalign/run.sh`, `ml/embed_server.py`, `ml/plm.py` and the content of the

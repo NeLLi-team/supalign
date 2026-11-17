@@ -1,7 +1,7 @@
 # Handoff: MSA - supalign 0.1.1, correction of an input-order artifact
 **Date:** 2026-11-16
 **Branch:** main
-**HEAD:** a7f8571
+**HEAD:** f5b9059
 
 ## Context & Status
 
@@ -40,9 +40,15 @@ password is in `~/.secrets/supalign-download-password.txt` on `nelli-gpu`
 `bin/fetch_models.sh`. Record: `tasks/METHODS.md`, "Download site for
 the model files".
 
-Start reading at `README.md` (figures, results, correction note), then
-`doc/index.md` and `tasks/METHODS.md` ("Input-order artifact in 0.1.0 and its
-removal", "Fourth round of timed runs").
+On 2026-11-17 UTC the README was cut from 474 to 190 lines after Chef found
+the page sloppy: one workflow figure and one design figure side by side, one
+results table, and the plot of accuracy against time with its key below the
+panels. The held-out and external tables and the detailed discussion are in
+`doc/index.md` (`tasks/METHODS.md`, "Shorter README").
+
+Start reading at `README.md` (results, install, figures), then `doc/index.md`
+and `tasks/METHODS.md` ("Input-order artifact in 0.1.0 and its removal",
+"Fourth round of timed runs").
 
 ## Technical Implementation
 
@@ -123,6 +129,11 @@ removal", "Fourth round of timed runs").
 - `cloudflared tunnel route dns NAME HOST` on `nelli-gpu` takes the tunnel
   from the default `~/.cloudflared/config.yml`, not from NAME. Pass
   `--config` of the site and the tunnel id (see the methods record).
+- The README holds one generated block, `results-all`; the other three
+  result blocks exist only in `doc/index.md`. Keep the README short: details
+  go to `doc/` or `tasks/METHODS.md`.
+- `supalign/Cargo.toml` has no `license` field any more: no license has been
+  chosen.
 - The download tree lives on the scratch disk (`work/published/`); the
   services `supalign-origin` and `supalign-tunnel` are user units on
   `nelli-gpu` and serve only that tree.
