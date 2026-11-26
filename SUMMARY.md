@@ -19,7 +19,7 @@ page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
 | Workflow figures, design cards, code overlap (arena style) | `README.md`, `docs/` | done |
 | Wiki (local build, not published) | `pixi run -e docs wiki`, output in `work/site/` | done |
 | Private GitHub repository, tags `v0.1.0` and `v0.1.1` | `NeLLi-team/supalign` | done |
-| Download site for the model files (alpha testers, password-protected) | `supalign.newlineages.com`, `hosting/` | done |
+| Public model downloads | [Model files](https://supalign.newlineages.com/), `hosting/` | done |
 
 ## QC gates passed
 
@@ -46,8 +46,7 @@ page), the two executed notebooks under `results/`, and `tasks/METHODS.md`.
 
 ## Open points
 
-- The model files are on the download site, not in the repository. Public
-  hosting was deferred. No license has been chosen.
+- A license for the model files is still to be chosen.
 - The no-model mode is below the shipped scores of the classical consistency
   tools on PREFAB 4 (0.708 against 0.717 to 0.733).
 - Residual review findings: `tasks/METHODS.md`, review sections.

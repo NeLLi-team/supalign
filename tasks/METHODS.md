@@ -769,6 +769,9 @@ repository. Recipe and proofs: `tasks/arena-style-recipe.md` (the shipped
 
 ## Download site for the model files (2026-11-16 UTC)
 
+This section records the initial private alpha deployment. On 2026-11-26
+the model download site opened to anonymous users (see below).
+
 Chef's instruction: no Hugging Face upload for now; serve the model and its
 associated files through the Cloudflare tunnel for the first alpha testers;
 the GitHub repository stays private. Set up after
@@ -827,6 +830,22 @@ in front of an authenticated Caddy origin on loopback).
   equals the source file.
 - Not done: the index page was not viewed in a browser (its markup was
   checked for balance and links). The software itself is not on the site.
+
+## Public model downloads (2026-11-26 UTC)
+
+The owner opened the existing download site to anyone with the URL. The
+origin serves `work/published/current`, which contains the index, the
+checksum manifest, two CPU models, student settings and the GPU teacher head.
+
+After `bash hosting/build_tree.sh 0.1.1`, the updated systemd user unit
+was installed and `supalign-origin.service` restarted. Run
+`bash hosting/verify-downloads.sh` against public HTTPS or pass
+`http://127.0.0.1:8846` to check the local origin. Before the change, the
+public check failed with HTTP 401. After deployment, all six paths
+returned HTTP 200 at both addresses. Fresh and resumed transfers using
+`bash bin/fetch_models.sh head DIRECTORY </dev/null` passed SHA-256 checks.
+Streaming the complete 2,600,446,644-byte `teacher-esm650.sesp` over
+anonymous HTTPS through `sha256sum` reproduced the published digest.
 
 ## Shorter README (2026-11-17 UTC)
 

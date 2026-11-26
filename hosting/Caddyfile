@@ -1,4 +1,4 @@
-# Authenticated origin of the supalign download site (alpha testers).
+# Public supalign model downloads.
 # Bound to loopback; the Cloudflare tunnel is the only way in.
 {
 	admin off
@@ -6,7 +6,7 @@
 	persist_config off
 }
 
-(supalign_private_headers) {
+(supalign_headers) {
 	header {
 		Cache-Control "private, no-store, max-age=0"
 		Pragma "no-cache"
@@ -20,15 +20,12 @@
 http://:8846 {
 	bind 127.0.0.1
 	route {
-		import supalign_private_headers
-		basic_auth bcrypt "supalign alpha downloads" {
-			alpha {$SUPALIGN_AUTH_HASH}
-		}
+		import supalign_headers
 		root * {$SUPALIGN_SITE_ROOT}
 		file_server
 	}
 	handle_errors {
-		import supalign_private_headers
+		import supalign_headers
 		respond "" {err.status_code}
 	}
 }

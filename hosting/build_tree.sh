@@ -66,7 +66,7 @@ a { color: inherit; }
 </head>
 <body>
 <h1>supalign $version model files</h1>
-<p class="lead">Downloads for alpha testers. supalign is a protein multiple sequence aligner; the code is in a private repository.</p>
+<p class="lead">Trained models for aligning protein sequences with supalign.</p>
 
 <h2>Files</h2>
 <div class="scroll">
@@ -85,11 +85,11 @@ cat <<HTML
 </div>
 
 <h2>Download and check</h2>
-<p>All files need the login that you received (user <code>alpha</code>). <code>curl</code> asks for the password; <code>-C -</code> resumes a broken download.</p>
+<p>Download the files directly. The <code>-C -</code> option resumes an interrupted transfer.</p>
 <pre>base=https://supalign.newlineages.com
 mkdir -p models &amp;&amp; cd models
 for f in SHA256SUMS student-esm35.sesp student-esm35.sesp.params; do
-    curl --fail -C - -u alpha -O "\$base/\$f"
+    curl --fail -C - -O "\$base/\$f"
 done
 sha256sum --check --ignore-missing SHA256SUMS</pre>
 <p>With the repository checked out, <code>bash bin/fetch_models.sh student models</code> does the same; <code>head</code>, <code>teacher</code> and <code>all</code> select the other files.</p>
@@ -100,7 +100,7 @@ supalign in.fasta out.afa --threads 8 --model models/student-esm35.sesp
 
 # without a model no download is needed
 supalign in.fasta out.afa --threads 8</pre>
-<p>The file <code>student-esm35.sesp.params</code> is read automatically when it lies beside the model. The teacher modes are described in the README of the repository, section "Models".</p>
+<p>Keep <code>student-esm35.sesp.params</code> beside the student model so supalign can read its settings. For the teacher models, see "Install and run" in the repository README.</p>
 
 <h2>Notes for testers</h2>
 <ul>

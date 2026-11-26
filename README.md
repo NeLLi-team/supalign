@@ -104,10 +104,9 @@ supalign in.fasta out.afa --threads 8 --fast   # one matrix, fastest
 `in.fasta` holds the unaligned protein sequences of one family. `out.afa` is
 the alignment as FASTA, with the input headers in input order.
 
-The model files are not in the repository. Alpha testers download them from
-`https://supalign.newlineages.com` (user `alpha`; the project owner gives out
-the password). `bin/fetch_models.sh` asks for the password, resumes a broken
-download and checks the SHA-256 checksums.
+Anyone can download the trained models without signing in. The download
+script resumes interrupted transfers and verifies the SHA-256 checksums.
+You can also download individual files from the [model download site](https://supalign.newlineages.com/).
 
 ```bash
 bash bin/fetch_models.sh student models   # 127 MiB
